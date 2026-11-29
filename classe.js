@@ -26,8 +26,13 @@ const TIERS = [
 const PLACEMENT = 3;      // séances avec charges nécessaires avant d'être classé
 const MAXKG = 500;        // une charge au-dessus est ignorée (faute de frappe)
 const VOL_CAP = 1000;     // points maximum apportés par le volume total
-const RATING_VER = 3;     // à augmenter quand le barème change : tout le monde est alors recalculé aussitôt
-const TOP_N = 14;         // nombre d'exercices (familles) comptés pour la force
+const RATING_VER = 5;     // à augmenter quand le barème change : tout le monde est alors recalculé aussitôt
+const TOP_N = 18;         // nombre d'exercices (familles) comptés pour la force
+const SET_CAP = 4;        // séries comptées par exercice et par séance (au-delà, pas de points en plus)
+const SET_W = [0, 0, .6, .9, 1];   // part du bonus selon le nombre de séries : 3 séries au poids max donnent déjà 90 % du bonus
+const SET_BONUS = .35;    // bonus maximal de régularité sur les séries : +35 % de la charge moyenne avec SET_CAP séries
+const VAR_PT = 6;         // points par exercice différent travaillé avec des charges (variété)
+const VAR_CAP = 120;      // points maximum apportés par la variété
 const WALK_PT = 1 / 3;     // marche sur tapis : 1 point toutes les 3 minutes (soit 20 pts par heure)
 const WALK_CAP = 600;      // points maximum apportés par la marche sur tapis
 const WALK_MAXMIN = 180;   // minutes maximum comptées par séance et par exercice (faute de frappe)
@@ -169,14 +174,33 @@ function famOf(name) {
   const key = String(name); let hit = famMemo.get(key); if (hit) return hit;
   hit = famOf0(name); famMemo.set(key, hit); return hit;
 }
+/* Variantes d'un même exercice (« développé couché » à la barre, aux haltères, à la machine…) :
+   - HALTÈRES (« alter », haltères, dumbbell, kettlebell) : la charge est PAR MAIN, on ne peut pas mettre autant qu'à la barre.
+     Sur les exercices de base (développés, rowing, squat, curl…), 40 kg aux haltères valent 80 kg à la barre : coefficient × DB_BASE (2).
+     Sur les autres exercices, coefficient × DB_OTHER (1,6).
+   - MACHINE / POULIE / GUIDÉE / SMITH : la charge est assistée et plus facile à monter : coefficient × MACH_COEF (0,75),
+     sauf pour les exercices dont le coefficient de base est déjà calculé pour la machine (presse, leg extension, pec fly…).
+   - UN BRAS / UNILATÉRAL sans machine : charge par bras, coefficient × DB_OTHER.
+   Chaque variante est comptée comme un exercice à part (la meilleure charge de chacune compte). */
+const DB_BASE = 2, DB_OTHER = 1.6, MACH_COEF = .75;
+const DB_RE = /halter|dumbbell|\bdb\b|\balters?\b|alterne|kettlebell|\bkb\b/, UNI_RE = /un bras|1 bras|unilateral/, MACHV_RE = /machine|poulie|cable|guidee|convergent|selectorise|smith/;
+const DB_BASEFAM = new Set(['bench', 'incline', 'decline', 'cgbp', 'ohp', 'row', 'tbar', 'squat', 'fsquat', 'lunge', 'dl', 'rackpull', 'sumo', 'gm', 'hip', 'shrug', 'pullover', 'curl', 'skull', 'pushup']);
+const NO_MACHV = new Set(['chestmach', 'shouldmach', 'hack', 'legpress', 'glutemach', 'abductor', 'adductor', 'legcurl', 'legext', 'pecfly', 'pulldown', 'cablecurl', 'facepull', 'cablecrunch', 'tricmach', 'triceps', 'kickback', 'calfseat', 'calf', 'tibial', 'squat', 'sled', 'assist']);
 function famOf0(name) {
-  const n = norm(name), dumb = /halter|dumbbell|\bdb\b|un bras|1 bras|unilateral|alterne|kettlebell|\bkb\b/.test(n), m = dumb ? 1.6 : 1;   // haltères / un bras : charge par main, donc plus légère
-  for (const [id, re, c] of FAMS) if (re.test(n)) return {id: id + (dumb ? '-db' : ''), coef: c * m};
-  return {id: 'x:' + n, coef: (MACH.test(n) ? .7 : 1) * m};
+  const n = norm(name), dumb = DB_RE.test(n), mach = !dumb && MACHV_RE.test(n), uni = !dumb && !mach && UNI_RE.test(n);
+  const mn = /squat|accroupi/.test(n) ? n : n.replace(/\bsmith\b/g, ' ');   // « développé couché Smith » n'est pas un squat
+  for (const [id, re, c] of FAMS) if (re.test(mn)) {
+    if (dumb) return {id: id + '-db', coef: c * (DB_BASEFAM.has(id) ? DB_BASE : DB_OTHER)};
+    if (uni) return {id: id + '-db', coef: c * DB_OTHER};
+    if (mach && !NO_MACHV.has(id)) return {id: id + '-m', coef: c * MACH_COEF};
+    return {id, coef: c};
+  }
+  return {id: 'x:' + n, coef: (mach || MACH.test(n) ? .7 : 1) * (dumb || uni ? DB_OTHER : 1)};
 }
 
 /* ---------- calcul du rating ----------
-   Force   = somme, sur les 14 meilleures familles d'exercices, de  coef × (meilleure charge × (1 + reps/30))
+   Force   = somme, sur les 18 meilleures familles d'exercices, de  coef × (meilleure charge × (1 + reps/30) + bonus séries)
+   Variété = 6 points par exercice différent travaillé avec des charges (plafonné à 120)
    Volume  = somme de coef × charge × reps de toutes les séries, divisée par 1000 (plafonnée à 1000 points)
    Marche  = temps passé sur tapis (séances de base ET séances perso) : 1 point toutes les 3 minutes (plafonné à 600 points)
    Rating  = Force + Volume + Marche */
@@ -209,18 +233,23 @@ function rate(logs, byId) {
       if (!loads.length) return;
       had = true;
       const nr = String(e.reps || '').match(/\d+/g), reps = nr ? Math.min(30, Math.max(1, +nr[nr.length - 1])) : 10;
-      const {id, coef} = famOf(e.name), top = Math.max(...loads), best = top * (1 + Math.min(reps, 15) / 30);
+      const {id, coef} = famOf(e.name), k = 1 + Math.min(reps, 15) / 30, top = Math.max(...loads), best = top * k;
       vol += loads.reduce((a, w) => a + w * reps, 0) * coef;
-      const f = fam[id] || (fam[id] = {id, coef, best: 0, name: e.name, kg: 0, reps: 0});
-      if (best > f.best) { f.best = best; f.name = e.name; f.kg = top; f.reps = reps; }
+      /* plusieurs séries : en plus de la meilleure, on compte la charge MOYENNE de toutes les séries (jusqu'à SET_CAP).
+         1 série = 0 bonus ; 2 séries = 60 % ; 3 séries = 90 % ; 4 séries = 100 % du bonus (+SET_BONUS × la charge moyenne). Une série lourde suivie de séries légères rapporte moins qu'un travail régulier. */
+      const n = Math.min(SET_CAP, loads.length), avg = loads.slice().sort((a, b) => b - a).slice(0, n).reduce((a, w) => a + w, 0) / n * k;
+      const score = best + SET_BONUS * avg * SET_W[n];
+      const f = fam[id] || (fam[id] = {id, coef, best: 0, name: e.name, kg: 0, reps: 0, sets: 0});
+      if (score > f.best) { f.best = score; f.name = e.name; f.kg = top; f.reps = reps; f.sets = loads.length; }
     });
     if (had) { sess++; if (s.date && (!since || s.date < since)) since = s.date; }
   });
-  const top = Object.values(fam).map(f => ({name: f.name, kg: f.kg, reps: f.reps, coef: f.coef, pts: f.coef * f.best})).sort((a, b) => b.pts - a.pts);
+  const top = Object.values(fam).map(f => ({name: f.name, kg: f.kg, reps: f.reps, sets: f.sets, coef: f.coef, pts: f.coef * f.best})).sort((a, b) => b.pts - a.pts);
+  const variety = Math.min(VAR_CAP, top.length * VAR_PT);
   const strength = top.slice(0, TOP_N).reduce((a, f) => a + f.pts, 0), volume = Math.min(VOL_CAP, vol / 1000);
   const walkPts = Math.min(WALK_CAP, walk * WALK_PT);
-  const rating = Math.round(strength + volume + walkPts);
-  return {since, rating, strength: Math.round(strength), volume: Math.round(volume), walk: Math.round(walkPts), walkMin: Math.round(walk), sessions: sess, top: top.slice(0, TOP_N), tier: tierOf(rating, sess)};
+  const rating = Math.round(strength + variety + volume + walkPts);
+  return {since, rating, strength: Math.round(strength), variety: Math.round(variety), exos: top.length, volume: Math.round(volume), walk: Math.round(walkPts), walkMin: Math.round(walk), sessions: sess, top: top.slice(0, TOP_N), tier: tierOf(rating, sess)};
 }
 
 /* ---------- recalcul pour TOUS les membres (administrateur) ----------
@@ -516,7 +545,9 @@ async function classePage() {
     ${isAdmin ? '<div class="card rk-adm"><b>Administration</b><p class="mute" style="margin:4px 0 10px">Remet à jour le rang de tous les membres à partir de toutes leurs séances, même ceux qui ne sont pas connectés.</p><button id="rkall" class="alt" style="width:100%">Recalculer tous les membres</button><p id="rkallr" class="mute" style="margin:8px 0 0" hidden></p></div>' : ''}
     <details class="card rk-how"><summary>Comment fonctionne le classement ?</summary>
       <p>Ton <b>rating</b> se calcule avec <b>toutes</b> les charges que tu as notées dans tes séances, anciennes comprises (exercices en kg) et le temps passé à marcher sur tapis. Il se met à jour tout seul à chaque ouverture du classement.</p>
-      <p><b>Force</b> : pour chacun de tes meilleurs exercices, on prend ta meilleure charge (augmentée selon le nombre de reps) multipliée par un coefficient. Un exercice où l’on charge facilement (presse, par exemple) rapporte moins de points par kilo qu’un exercice difficile (développé militaire, curl, élévations…). Les exercices aux haltères sont un peu plus valorisés, car la charge est par main.</p>
+      <p><b>Force</b> : pour chacun de tes 18 meilleurs exercices, on prend ta meilleure charge (augmentée selon le nombre de reps), à laquelle s’ajoute un <b>bonus de séries</b> : plus tu enchaînes de séries sérieuses sur le même exercice dans une séance (jusqu’à ${SET_CAP}), plus le bonus grimpe (jusqu’à +${Math.round(SET_BONUS * 100)} %). Avec 3 séries à ta charge max, tu obtiens déjà 90 % du bonus. Le tout est multiplié par un coefficient. Un exercice où l’on charge facilement (presse, par exemple) rapporte moins de points par kilo qu’un exercice difficile (développé militaire, curl, élévations…). Les exercices aux haltères sont un peu plus valorisés, car la charge est par main.</p>
+      <p><b>Variété</b> : chaque exercice différent travaillé avec des charges rapporte ${VAR_PT} points (plafonné à ${VAR_CAP}).</p>
+      <p><b>Variantes</b> : chaque version d’un exercice compte à part. Aux <b>haltères</b> (« alter »), la charge est par main : sur les exercices de base (développés, rowing, squat, curl…), <b>40 kg aux haltères rapportent autant que 80 kg à la barre</b>. À la <b>machine</b>, à la <b>poulie</b> ou à la <b>Smith</b>, la charge est plus facile à monter : elle rapporte un peu moins qu’à la barre (×0,75).</p>
       <p><b>Volume</b> : tout ce que tu soulèves au fil des séances ajoute des points (plafonné), pour récompenser la régularité.</p>
       <p><b>Marche sur tapis</b> : les minutes notées sur un exercice « tapis » ou « marche » rapportent <b>1 point toutes les 3 minutes</b> (séances de base comme séances perso, plafonné à ${WALK_CAP} points).</p>
       <p>Il faut au moins ${PLACEMENT} séances avec des charges ou de la marche sur tapis pour être classé. Les autres exercices en minutes et le cardio ne comptent pas. Seules tes charges comptent, pas ton poids de corps.</p>
@@ -553,7 +584,7 @@ async function classePage() {
       <div class="rk-lad">${TIERS.slice(1).map((x, i) => `<div class="${i + 1 === t ? 'cur' : i + 1 < t ? 'got' : ''}"><span class="rk-bg">${badgeSvg(i + 1)}</span><b>${x.n}</b><small>${x.min} pts</small></div>`).join('')}</div>
       <details class="card rk-det"><summary>Détail de mon score</summary>
         <div class="stats s3"><div class="stat"><b>${res.strength}</b><span>Force</span></div><div class="stat"><b>${res.volume}</b><span>Volume</span></div><div class="stat"><b>${res.sessions}</b><span>Séances avec charges</span></div></div>
-        ${res.top.length || res.walk ? `<div class="rk-top">${res.walk ? `<div><span><b>Marche sur tapis</b><small>${res.walkMin} min · 1 pt toutes les 3 min (max ${WALK_CAP})</small></span><b>${res.walk}</b></div>` : ''}${res.top.map(f => `<div><span><b>${esc(f.name)}</b><small>${fmtNum(f.kg)} kg × ${f.reps} · coef ×${fmtNum(f.coef)}</small></span><b>${Math.round(f.pts)}</b></div>`).join('')}</div>` : '<p class="mute">Note des charges dans tes séances : tes meilleurs exercices apparaîtront ici.</p>'}
+        ${res.top.length || res.walk ? `<div class="rk-top">${res.variety ? `<div><span><b>Variété</b><small>${res.exos} exercice${res.exos > 1 ? 's' : ''} différent${res.exos > 1 ? 's' : ''} · ${VAR_PT} pts chacun (max ${VAR_CAP})</small></span><b>${res.variety}</b></div>` : ''}${res.walk ? `<div><span><b>Marche sur tapis</b><small>${res.walkMin} min · 1 pt toutes les 3 min (max ${WALK_CAP})</small></span><b>${res.walk}</b></div>` : ''}${res.top.map(f => `<div><span><b>${esc(f.name)}</b><small>${fmtNum(f.kg)} kg × ${f.reps}${f.sets > 1 ? ' · ' + f.sets + ' séries' : ''} · coef ×${fmtNum(f.coef)}</small></span><b>${Math.round(f.pts)}</b></div>`).join('')}</div>` : '<p class="mute">Note des charges dans tes séances : tes meilleurs exercices apparaîtront ici.</p>'}
       </details>`;
     const c = $('#rksh');
     if (c) c.onchange = async () => {
