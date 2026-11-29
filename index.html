@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com https://apis.google.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://cdn.jsdelivr.net https://api.spotify.com https://accounts.spotify.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://open.spotify.com https://*.firebaseapp.com https://accounts.google.com https://apis.google.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com https://apis.google.com https://cdn.jsdelivr.net https://*.googlesyndication.com https://*.googleadservices.com https://www.googletagservices.com https://*.adtrafficquality.google https://*.doubleclick.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://cdn.jsdelivr.net https://api.spotify.com https://accounts.spotify.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://*.googlesyndication.com https://*.adtrafficquality.google https://*.doubleclick.net https://*.google.com https://*.googleadservices.com; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://open.spotify.com https://*.firebaseapp.com https://accounts.google.com https://apis.google.com https://*.doubleclick.net https://*.googlesyndication.com https://*.adtrafficquality.google https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(self!==top){document.documentElement.style.display='none';try{top.location=self.location}catch(e){}}</script>
 <meta name="theme-color" content="#f2f4f9" media="(prefers-color-scheme: light)">
@@ -943,7 +943,7 @@ async function musicPage() {
 async function plusPage() {
   const row = (h, t, sub) => `<a class="card item" href="${h}"><span><b>${t}</b><br><span class="mute">${sub}</span></span><span class="mute">›</span></a>`;
   app.innerHTML = `<h1>${esc(nm(user))}</h1><p class="mute">${esc(user.email)}${isAdmin ? ' · administrateur' : ''}</p>
-  ${row('#/profil', 'Mon profil', 'Photo, abonnés, statut')}${row('#/poids', 'Mon poids', 'Suivi et import Basic-Fit')}${row('#/membres', 'Membres', 'Trouver et suivre des personnes')}${row('#/musique', 'Musique', 'Spotify, playlists, lecture')}${row('#/parrainage', 'Parrainage', 'Invite tes amis à rejoindre WeakGym')}
+  ${row('#/profil', 'Mon profil', 'Photo, abonnés, statut')}${row('#/poids', 'Mon poids', 'Suivi et import Basic-Fit')}${row('#/membres', 'Membres', 'Trouver et suivre des personnes')}${row('#/musique', 'Musique', 'Spotify, playlists, lecture')}${row('#/parrainage', 'Parrainage', 'Invite tes amis à rejoindre WeakGym')}<h2>Confidentialité</h2>${row('#/confidentialite', 'Politique de confidentialité', 'Tes données, tes droits')}${row('#/cookies', 'Paramètres des cookies', 'Publicité et stockage')}
   ${isAdmin ? '<h2>Administration</h2>' + row('#/activite', 'Activité', 'Ce que font les inscrits') + row('#/admin', 'Gérer les séances', 'Créer, modifier, copier') + row('#/inscrits', 'Inscrits', 'Bloquer, supprimer, écrire') : ''}
   ${prefsHtml()}<div id="wcsoc"></div><h2>Compte</h2><button id="lo" class="alt" style="width:100%">Se déconnecter</button>`;
   $('#lo').onclick = () => { bye(); stopRest(); auth.signOut(); };
@@ -1203,6 +1203,7 @@ async function route() {
   nav(); app.classList.remove('wide');
   document.body.classList.toggle('out', !user);
   document.body.classList.toggle('onb', !!user && myProf.onboarded === false);
+  { const lp = (location.hash || '').split('/')[1]; if ((lp === 'confidentialite' || lp === 'cookies') && window.wgLegal) return wgLegal.page(lp); }   // politique de confidentialité et cookies : visibles avec ou sans compte
   if (!user && pending) return verifyScreen();
   if (!user) {
     app.innerHTML = `<section class="lp">
@@ -1332,7 +1333,8 @@ async function home() {
   ${s ? `<a class="card hs" href="#/seance/${esc(s.id)}"><span class="kicker">${label}</span><span class="hst">${esc(s.title)}</span>${sTag(s)}<span class="mute">${s.exercises.length} exercice${s.exercises.length > 1 ? 's' : ''}${s.date !== t ? ' · ' + esc(fmt(s.date)) : ''}</span>${dn ? `<div class="bar"><i style="width:${Math.round(dn.n / Math.max(1, dn.total) * 100)}%"></i></div>` : ''}<span class="btn">${cta}</span></a>` : (isAdmin ? '<a class="btn" href="#/admin/new">Créer la première séance</a>' : (myProf.mode === 'perso' ? '<a class="card hs" href="#/perso"><span class="kicker">Mode perso</span><span class="hst">Mes séances</span><span class="mute">Crée ou lance tes propres séances, avec l’aide de l’assistant.</span><span class="btn">Ouvrir mes séances</span></a>' : ''))}
   ${st ? `<div class="stats s3"><div class="stat"><b>${st.week}</b><span>Cette semaine</span></div><div class="stat"><b>${st.cur}</b><span>Jour${st.cur > 1 ? 's' : ''} d’affilée</span></div><div class="stat"><b>${st.total}</b><span>Au total</span></div></div>` : ''}
   <div id="wcdl"></div>
-  <div class="qa">${tile('#/calendrier', 'cal', 'Calendrier', 'Toutes les séances')}${tile('#/perso', 'user', 'Ma séance perso', 'Tes propres séances')}${tile('#/progres', 'chart', 'Progrès', 'Charges et séries')}${tile('#/poids', 'scale', 'Poids', w ? fmtNum(w.kg) + ' kg · ' + short(w.date) : 'Ajouter une pesée')}${tile('#/musique', 'music', 'Musique', 'Spotify')}${tile('#/messages', 'chat', 'Messages', unread ? `${unread} non lu${unread > 1 ? 's' : ''}` : 'Écrire à Alban', unread || '')}${tile('#/membres', 'users', 'Membres', 'Suivre des personnes')}${isAdmin ? tile('#/admin', 'pen', 'Gérer', 'Séances et inscrits') : ''}</div>`;
+  <div class="qa">${tile('#/calendrier', 'cal', 'Calendrier', 'Toutes les séances')}${tile('#/perso', 'user', 'Ma séance perso', 'Tes propres séances')}${tile('#/progres', 'chart', 'Progrès', 'Charges et séries')}${tile('#/poids', 'scale', 'Poids', w ? fmtNum(w.kg) + ' kg · ' + short(w.date) : 'Ajouter une pesée')}${tile('#/musique', 'music', 'Musique', 'Spotify')}${tile('#/messages', 'chat', 'Messages', unread ? `${unread} non lu${unread > 1 ? 's' : ''}` : 'Écrire à Alban', unread || '')}${tile('#/membres', 'users', 'Membres', 'Suivre des personnes')}${isAdmin ? tile('#/admin', 'pen', 'Gérer', 'Séances et inscrits') : ''}</div>
+  <div class="wg-ad" data-slot="accueil"></div>`;
   try { window.wcLoginMount && wcLoginMount(document.getElementById('wcdl')); } catch (e) {}   // Connexion quotidienne (connexion.js)
 }
 
@@ -3347,6 +3349,7 @@ const WGShare = (() => {
 <script src="classe.js"></script>
 <script src="live.js"></script>
 <script src="update.js"></script>
+<script src="legal.js"></script>
 <script>
 /* Chronomètre facultatif : bouton ⏱ sur les séances. Il continue même si tu quittes la page ou l'appli. */
 (() => {
