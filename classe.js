@@ -164,7 +164,12 @@ const minOf = x => {   // « 30 », « 30 min », « 45 mn », « 1h15 », « 90
   m = /(\d+(?:\.\d+)?)\s*(?:sec|secondes?|s)\b/.exec(s); if (m) return +m[1] / 60;
   m = /\d+(?:\.\d+)?/.exec(s); return m ? +m[0] : 0;
 };
+const famMemo = new Map();
 function famOf(name) {
+  const key = String(name); let hit = famMemo.get(key); if (hit) return hit;
+  hit = famOf0(name); famMemo.set(key, hit); return hit;
+}
+function famOf0(name) {
   const n = norm(name), dumb = /halter|dumbbell|\bdb\b|un bras|1 bras|unilateral|alterne|kettlebell|\bkb\b/.test(n), m = dumb ? 1.6 : 1;   // haltères / un bras : charge par main, donc plus légère
   for (const [id, re, c] of FAMS) if (re.test(n)) return {id: id + (dumb ? '-db' : ''), coef: c * m};
   return {id: 'x:' + n, coef: (MACH.test(n) ? .7 : 1) * m};
@@ -284,12 +289,67 @@ function rkProfileChip(uid) {
     ${self && r.show !== true ? '<em>Masqué pour les autres</em>' : ''}</a>`;
 }
 
+
+/* ---------- évolution du rang (graphique) ----------
+   Deux courbes par membre :
+   - « Points » : le rating à chaque jour d'entraînement, RECALCULÉ à partir de tes séances passées (donc disponible tout de suite,
+     même pour tes anciennes séances) et complété par les relevés quotidiens enregistrés ensuite ;
+   - « Classement » : ta position mondiale, relevée une fois par jour quand tu ouvres l'appli (elle monte et descend selon les autres membres).
+   Les relevés sont rangés dans le champ « hist » de ton document ranks/<uid> (copie de secours dans l'appareil si Firestore refuse le champ). */
+const HIST_MAX = 400;
+const dayStr = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const dayMs = s => new Date(s + 'T12:00').getTime();
+async function computeSeries(uid) {
+  const [logs, ss, ps] = await Promise.all([
+    logsOf(uid),
+    db.collection('sessions').get().catch(() => ({docs: []})),
+    db.collection('mysessions').where('uid', '==', uid).get().catch(() => ({docs: []}))
+  ]);
+  const byId = {}; ss.docs.forEach(d => { byId[d.id] = d.data(); }); ps.docs.forEach(d => { byId[d.id] = d.data(); });
+  const today = dayStr(), dated = [];
+  logs.forEach(l => {
+    const s = byId[l.sessionId]; if (!s || !Array.isArray(s.exercises)) return;
+    let d = /^\d{4}-\d{2}-\d{2}$/.test(s.date || '') ? s.date : (l.updatedAt ? dayStr(+l.updatedAt) : '');
+    if (!d) return; if (d > today) d = today;
+    dated.push({l, d});
+  });
+  const days = [...new Set(dated.map(x => x.d))].sort(), step = Math.max(1, Math.ceil(days.length / 120));
+  return days.filter((_, i) => i % step === 0 || i === days.length - 1).map(day => {
+    const r = rate(dated.filter(x => x.d <= day).map(x => x.l), byId);
+    return {d: day, r: r.rating, t: r.tier};
+  }).filter(x => x.r > 0);
+}
+function histOf(uid) {
+  const m = {};
+  const add = h => (Array.isArray(h) ? h : []).forEach(x => { if (x && /^\d{4}-\d{2}-\d{2}$/.test(x.d || '')) m[x.d] = {...m[x.d], ...x}; });
+  try { add(JSON.parse(localStorage.getItem('wg_rk_hist_' + uid) || '[]')); } catch (e) {}
+  add((RK.map[uid] || {}).hist);
+  return Object.values(m).sort((a, b) => a.d < b.d ? -1 : 1);
+}
+function snapEntry(rating, tier) {
+  const others = Object.values(RK.map).filter(r => r && r.uid !== user.uid && r.tier > 0 && r.tier < TIERS.length);
+  const e = {d: dayStr(), r: Math.round(rating), t: tier};
+  if (tier > 0) { e.p = 1 + others.filter(r => r.rating > rating).length; e.n = others.length + 1; }
+  return e;
+}
+async function recordSnap(rating, tier) {
+  if (!user) return;
+  const uid = user.uid, e = snapEntry(rating, tier), h = histOf(uid), last = h[h.length - 1];
+  if (last && last.d === e.d && last.r === e.r && last.p === e.p && last.n === e.n && last.t === e.t) return;
+  if (!last || last.d !== e.d) h.push(e); else h[h.length - 1] = e;
+  const out = h.slice(-HIST_MAX);
+  try { localStorage.setItem('wg_rk_hist_' + uid, JSON.stringify(out)); } catch (x) {}
+  RK.map[uid] = {...(RK.map[uid] || {}), hist: out};
+  try { await RANKS().doc(uid).set({hist: out}, {merge: true}); } catch (x) {}   // refusé par les règles ? la copie locale suffit
+}
+
 /* enregistre mon rating (jamais plus d'une fois toutes les 30 min en tâche de fond) */
 async function saveMine(res, extra) {
   const cur = RK.map[user.uid] || {};
   const doc = {uid: user.uid, rating: res.rating, tier: res.tier, sessions: res.sessions, show: cur.show === true, at: Date.now(), ...(extra || {})};
   await RANKS().doc(user.uid).set(doc, {merge: true});
   RK.map[user.uid] = {...cur, ...doc};
+  recordSnap(res.rating, res.tier).catch(() => {});
   return doc;
 }
 async function syncMine() {
@@ -318,7 +378,7 @@ auth.onAuthStateChanged(u => {
     if (!user || user.uid !== u.uid) return;
     // 1. mon rang : au démarrage (au plus toutes les 10 min) …
     let last = 0, ver = 0; try { last = +localStorage.getItem('wg_rk_at_' + u.uid) || 0; ver = +localStorage.getItem('wg_rk_ver_' + u.uid) || 0; } catch (e) {}
-    if (ver === RATING_VER && Date.now() - last < 10 * 60000) rkLoad(); else { try { await syncMine(); } catch (e) {} }
+    if (ver === RATING_VER && Date.now() - last < 10 * 60000) rkLoad().then(() => { const m = RK.map[u.uid]; if (m && m.tier > 0 && user && user.uid === u.uid) recordSnap(m.rating, m.tier).catch(() => {}); }); else { try { await syncMine(); } catch (e) {} }
     // 2. administrateur : remet à jour les rangs de tous les membres (au plus toutes les 6 h)
     if (isAdmin) {
       let all = 0, av2 = 0; try { all = +localStorage.getItem('wg_rk_all') || 0; av2 = +localStorage.getItem('wg_rk_allver') || 0; } catch (e) {}
@@ -327,6 +387,123 @@ auth.onAuthStateChanged(u => {
   }, 8000);
 });
 
+
+/* ---------- affichage du graphique « Mon évolution » ---------- */
+(() => {
+  if (document.getElementById('rk-ev-css')) return;
+  const st = document.createElement('style'); st.id = 'rk-ev-css';
+  st.textContent = `.rk-ev h2{margin:0 0 2px}
+.rk-evh{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-top:6px}
+.rk-evn{font:800 34px/1 var(--hf);letter-spacing:-.02em}.rk-evn small{font:600 14px 'Instrument Sans',system-ui,sans-serif;color:var(--mute);margin-left:4px;letter-spacing:0}
+.rk-evd{font-weight:700;font-size:15px;text-align:right}.rk-evd.up{color:var(--ok)}.rk-evd.down{color:var(--bad)}.rk-evd small{display:block;color:var(--mute);font-weight:500;font-size:13px}
+.rk-evs{display:flex;gap:10px;flex-wrap:wrap}.rk-evs .seg{margin:10px 0 0;flex:1 1 170px}
+.rk-evc{position:relative;margin-top:10px}.rk-evc svg{display:block;width:100%;height:auto;touch-action:pan-y;user-select:none;-webkit-user-select:none;overflow:visible}
+.rk-gl{stroke:var(--line);stroke-width:1}.rk-tl{stroke:var(--mute);stroke-width:1;stroke-dasharray:3 4;opacity:.5}
+.rk-tx{fill:var(--mute);font:11px 'Instrument Sans',system-ui,sans-serif}
+.rk-ln{fill:none;stroke:var(--acc);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
+.rk-dt{fill:var(--card);stroke:var(--acc);stroke-width:2}.rk-dl{fill:var(--acc);stroke:var(--card);stroke-width:3}
+.rk-gd{stroke:var(--mute);stroke-width:1;opacity:0}
+.rk-tip{position:absolute;pointer-events:none;transform:translate(-50%,-135%);background:var(--ink);color:var(--bg);border-radius:10px;padding:6px 10px;font-size:13px;font-weight:700;white-space:nowrap;box-shadow:var(--sh);opacity:0;transition:opacity .1s;z-index:2}
+.rk-tip small{display:block;font-weight:500;opacity:.8}
+.rk-eve{padding:26px 8px;text-align:center;margin:0}`;
+  document.head.appendChild(st);
+})();
+const niceStep = (span, n) => { const raw = Math.max(1e-9, span) / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; };
+const fmtD = (d, o) => new Date(d + 'T12:00').toLocaleDateString(WG.loc, o || {day: 'numeric', month: 'short'});
+
+function evPoints(st) {
+  const uid = user.uid, hist = histOf(uid), res = st.res, today = dayStr();
+  let pts = [];
+  if (st.mode === 'pts') {
+    const m = {};
+    (st.series || []).forEach(x => { m[x.d] = {d: x.d, v: x.r, tier: x.t}; });
+    hist.forEach(x => { if (x.r != null) m[x.d] = {d: x.d, v: x.r, tier: x.t || 0}; });
+    if (res && res.rating > 0) m[today] = {d: today, v: res.rating, tier: res.tier};
+    pts = Object.values(m);
+  } else {
+    const m = {};
+    hist.forEach(x => { if (x.p) m[x.d] = {d: x.d, v: x.p, n: x.n, tier: x.t || 0}; });
+    if (res && res.tier > 0) { const e = snapEntry(res.rating, res.tier); if (e.p) m[e.d] = {d: e.d, v: e.p, n: e.n, tier: e.t}; }
+    pts = Object.values(m);
+  }
+  pts.sort((a, b) => a.d < b.d ? -1 : 1);
+  if (st.range > 0 && pts.length > 2) {
+    const cut = dayMs(today) - st.range * 864e5, i = pts.findIndex(p => dayMs(p.d) >= cut);
+    pts = i < 0 ? pts.slice(-2) : pts.slice(Math.max(0, i - 1));   // on garde le point juste avant, pour que la courbe démarre au bord
+  }
+  return pts;
+}
+
+function evSvg(pts, mode) {
+  const W = 640, H = 260, L = 46, R = 16, T = 18, B = 30, iw = W - L - R, ih = H - T - B, pos = mode === 'pos';
+  const t0 = dayMs(pts[0].d), span = Math.max(1, dayMs(pts[pts.length - 1].d) - t0);
+  const X = d => pts.length === 1 ? L + iw / 2 : L + (dayMs(d) - t0) / span * iw;
+  const vals = pts.map(p => p.v); let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (pos) { lo = Math.max(1, lo - 1); hi += 1; if (hi - lo < 3) hi = lo + 3; }
+  else { const pad = Math.max(10, (hi - lo) * .12); lo = Math.max(0, lo - pad); hi += pad; }
+  const step = pos ? Math.max(1, Math.round(niceStep(hi - lo, 4))) : niceStep(hi - lo, 4);
+  const y0 = pos ? Math.max(1, Math.floor(lo / step) * step) : Math.floor(lo / step) * step, y1 = Math.max(y0 + step, Math.ceil(hi / step) * step);
+  const Y = v => pos ? T + (v - y0) / (y1 - y0) * ih : T + (1 - (v - y0) / (y1 - y0)) * ih;   // classement : la 1re place est en haut
+  let grid = '';
+  for (let v = y0; v <= y1 + 1e-9; v += step) grid += `<line class="rk-gl" x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text class="rk-tx" x="${L - 8}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${pos ? '#' : ''}${Math.round(v)}</text>`;
+  let tiers = '';
+  if (!pos) TIERS.slice(1).forEach(T2 => { if (T2.min > y0 && T2.min < y1) tiers += `<line class="rk-tl" x1="${L}" x2="${W - R}" y1="${Y(T2.min).toFixed(1)}" y2="${Y(T2.min).toFixed(1)}"/><text class="rk-tx" x="${W - R - 2}" y="${(Y(T2.min) - 4).toFixed(1)}" text-anchor="end" style="opacity:.8">${esc(T2.n)}</text>`; });
+  const nx = pts.length === 1 ? 1 : 4;
+  let xl = '';
+  for (let k = 0; k < nx; k++) {
+    const t = pts.length === 1 ? t0 : t0 + span * k / (nx - 1), d = dayStr(t), x = pts.length === 1 ? X(pts[0].d) : L + iw * k / (nx - 1);
+    xl += `<text class="rk-tx" x="${x.toFixed(1)}" y="${H - 8}" text-anchor="${pts.length === 1 ? 'middle' : k === 0 ? 'start' : k === nx - 1 ? 'end' : 'middle'}">${esc(fmtD(d))}</text>`;
+  }
+  const xs = pts.map(p => X(p.d)), ys = pts.map(p => Y(p.v));
+  const line = pts.length > 1 ? 'M' + xs.map((x, i) => x.toFixed(1) + ' ' + ys[i].toFixed(1)).join('L') : '';
+  const area = pts.length > 1 && !pos ? `<path d="${line}L${xs[xs.length - 1].toFixed(1)} ${T + ih}L${xs[0].toFixed(1)} ${T + ih}Z" fill="url(#rkgr)"/>` : '';
+  const dots = pts.map((p, i) => i === pts.length - 1 ? `<circle class="rk-dl" cx="${xs[i].toFixed(1)}" cy="${ys[i].toFixed(1)}" r="6"/>` : pts.length <= 45 ? `<circle class="rk-dt" cx="${xs[i].toFixed(1)}" cy="${ys[i].toFixed(1)}" r="3"/>` : '').join('');
+  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Graphique de ton évolution" focusable="false"><defs><linearGradient id="rkgr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--acc);stop-opacity:.28"/><stop offset="1" style="stop-color:var(--acc);stop-opacity:0"/></linearGradient></defs>
+    ${grid}${tiers}${xl}${area}${line ? `<path class="rk-ln" d="${line}"/>` : ''}<line class="rk-gd" id="rkgd" x1="0" x2="0" y1="${T}" y2="${T + ih}"/>${dots}
+    <circle class="rk-dl" id="rkgc" r="6" style="opacity:0"/></svg>`;
+  return {svg, xs, ys, W, H};
+}
+
+function renderEvolution(box, st) {
+  if (!box || !user) return;
+  const pos = st.mode === 'pos', pts = evPoints(st), res = st.res;
+  const rl = {30: '30 jours', 90: '90 jours', 0: 'tout l’historique'}[st.range];
+  const head = `<h2>Mon évolution</h2>
+    <div class="rk-evs"><div class="seg" id="rkevm"><a href="#" data-m="pts" class="${pos ? '' : 'on'}">Points</a><a href="#" data-m="pos" class="${pos ? 'on' : ''}">Classement</a></div>
+      <div class="seg" id="rkevr">${[[30, '30 j'], [90, '90 j'], [0, 'Tout']].map(([r, t]) => `<a href="#" data-r="${r}" class="${st.range === r ? 'on' : ''}">${t}</a>`).join('')}</div></div>`;
+  let body;
+  if (!res || (res.tier === 0 && !pts.length)) {
+    body = '<p class="mute rk-eve">Ton graphique apparaîtra dès que tu seras classé. Note tes charges dans tes séances !</p>';
+  } else if (pts.length < 2) {
+    body = pos ? '<p class="mute rk-eve">Ta position mondiale est relevée une fois par jour, à l’ouverture de l’appli. Reviens dans quelques jours pour voir ta courbe monter ou descendre.</p>'
+      : '<p class="mute rk-eve">Il faut au moins deux jours d’entraînement avec des charges pour tracer ta courbe.</p>';
+  } else {
+    const first = pts[0], last = pts[pts.length - 1], delta = pos ? first.v - last.v : last.v - first.v;
+    const best = pos ? Math.min(...pts.map(p => p.v)) : 0, cls = delta > 0 ? 'up' : delta < 0 ? 'down' : '';
+    const dtxt = pos ? (delta > 0 ? `▲ ${delta} place${delta > 1 ? 's' : ''}` : delta < 0 ? `▼ ${-delta} place${-delta > 1 ? 's' : ''}` : 'Stable')
+      : (delta > 0 ? `+${delta} pts` : delta < 0 ? `${delta} pts` : 'Stable');
+    const sub = pos ? `sur ${rl} · meilleure place : #${best}` : `sur ${rl}`;
+    const e = evSvg(pts, st.mode);
+    st.geo = e;
+    body = `<div class="rk-evh"><div class="rk-evn">${pos ? '#' + last.v + `<small>sur ${last.n || '…'}</small>` : last.v + '<small>pts</small>'}</div><div class="rk-evd ${cls}">${dtxt}<small>${sub}</small></div></div>
+      <div class="rk-evc" id="rkevc">${e.svg}<div class="rk-tip" id="rkevt"></div></div>`;
+  }
+  box.innerHTML = `<div class="card rk-ev">${head}${body}</div>`;
+  box.querySelectorAll('#rkevm a').forEach(a => a.onclick = ev => { ev.preventDefault(); st.mode = a.dataset.m; renderEvolution(box, st); });
+  box.querySelectorAll('#rkevr a').forEach(a => a.onclick = ev => { ev.preventDefault(); st.range = +a.dataset.r; renderEvolution(box, st); });
+  const wrap = box.querySelector('#rkevc'); if (!wrap || !st.geo) return;
+  const svg = wrap.querySelector('svg'), tip = wrap.querySelector('#rkevt'), gd = svg.querySelector('#rkgd'), gc = svg.querySelector('#rkgc'), {xs, ys, W, H} = st.geo;
+  const show = i => {
+    const p = pts[i], x = xs[i], y = ys[i];
+    gd.setAttribute('x1', x); gd.setAttribute('x2', x); gd.style.opacity = .5; gc.setAttribute('cx', x); gc.setAttribute('cy', y); gc.style.opacity = 1;
+    tip.innerHTML = (pos ? `#${p.v}${p.n ? ' sur ' + p.n : ''}` : `${p.v} pts`) + `<small>${esc(fmtD(p.d, {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'}))}${p.tier ? ' · ' + esc(TIERS[p.tier].n) : ''}</small>`;
+    tip.style.left = Math.min(86, Math.max(14, x / W * 100)) + '%'; tip.style.top = y / H * 100 + '%'; tip.style.opacity = 1;
+  };
+  const hide = () => { gd.style.opacity = 0; gc.style.opacity = 0; tip.style.opacity = 0; };
+  const pick = ev => { const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * W; let bi = 0; xs.forEach((v, i) => { if (Math.abs(v - x) < Math.abs(xs[bi] - x)) bi = i; }); show(bi); };
+  svg.addEventListener('pointermove', pick); svg.addEventListener('pointerdown', pick); svg.addEventListener('pointerleave', hide);
+}
+
 /* ---------- page Classé ---------- */
 let rkStopFn = null;
 function rkStop() { if (rkStopFn) { try { rkStopFn(); } catch (e) {} rkStopFn = null; } }
@@ -334,6 +511,7 @@ function rkStop() { if (rkStopFn) { try { rkStopFn(); } catch (e) {} rkStopFn = 
 async function classePage() {
   rkStop();
   app.innerHTML = `<div class="soc-top"><h1>${icon('trophy')}Classé</h1></div><div id="rkme"><div class="card rk-hero"><p class="mute" style="margin:0">Calcul de ton rang…</p></div></div>
+    <div id="rkev"></div>
     <div class="seg" id="rkt"><a href="#" data-t="all">Mondial</a><a href="#" data-t="abo">Amis</a></div><input id="rkq" type="search" placeholder="Rechercher un membre…" aria-label="Rechercher un membre" autocomplete="off"><div id="rkl"><p class="mute">Chargement…</p></div>
     ${isAdmin ? '<div class="card rk-adm"><b>Administration</b><p class="mute" style="margin:4px 0 10px">Remet à jour le rang de tous les membres à partir de toutes leurs séances, même ceux qui ne sont pas connectés.</p><button id="rkall" class="alt" style="width:100%">Recalculer tous les membres</button><p id="rkallr" class="mute" style="margin:8px 0 0" hidden></p></div>' : ''}
     <details class="card rk-how"><summary>Comment fonctionne le classement ?</summary>
@@ -343,7 +521,8 @@ async function classePage() {
       <p><b>Marche sur tapis</b> : les minutes notées sur un exercice « tapis » ou « marche » rapportent <b>1 point toutes les 3 minutes</b> (séances de base comme séances perso, plafonné à ${WALK_CAP} points).</p>
       <p>Il faut au moins ${PLACEMENT} séances avec des charges ou de la marche sur tapis pour être classé. Les autres exercices en minutes et le cardio ne comptent pas. Seules tes charges comptent, pas ton poids de corps.</p>
       <div class="rk-lad rk-lad-t">${TIERS.map((T, i) => `<div class="${i ? '' : 'none'}"><span class="rk-bg">${badgeSvg(i)}</span><b>${T.n}</b><small>${i ? T.min + ' pts' : '< ' + TIERS[1].min + ' pts'}</small></div>`).join('')}</div>
-    </details>`;
+    </details>
+    <div class="wg-ad" data-slot="classe"></div>`;
   let res = null, rulesErr = false;
   try { res = await computeRating(user.uid); } catch (e) { $('#rkme').innerHTML = `<div class="card">Erreur : ${esc(e.message)}</div>`; return; }
   try { await rkLoad(true); await saveMine(res); try { localStorage.setItem('wg_rk_at_' + user.uid, String(Date.now())); } catch (e) {} }
@@ -414,14 +593,17 @@ async function classePage() {
   };
   $('#rkt').querySelectorAll('a').forEach(a => a.onclick = e => { e.preventDefault(); tab = a.dataset.t; shown = 50; drawList(); });
   $('#rkq').oninput = e => { q = e.target.value.trim().toLowerCase(); drawList(); };
-  drawMe(); drawList();
+  const evSt = {mode: 'pts', range: 90, series: null, res};
+  const drawEv = () => { evSt.res = res; renderEvolution($('#rkev'), evSt); };
+  drawMe(); drawList(); drawEv();
+  computeSeries(user.uid).then(sr => { evSt.series = sr; if ($('#rkev')) drawEv(); }).catch(() => { evSt.series = []; if ($('#rkev')) drawEv(); });
   if (!$('#rkl')) return;
   /* temps réel : la page s'abonne au flux permanent (rkStart) — aucun délai, aucune relecture.
      - un membre change de rang → la liste se redessine aussitôt ;
      - je modifie mes charges / séances → mon score est recalculé (voir syncMine) et la page suit. */
   let tr = null;
   const live = () => { const c = document.querySelector('.rk-cnt'); if (c && !c.querySelector('.rk-live')) c.insertAdjacentHTML('afterbegin', '<span class="rk-live" title="Mis à jour en temps réel">En direct</span> '); };
-  const redraw = () => { clearTimeout(tr); tr = setTimeout(() => { if (!$('#rkl')) return; all = build(); drawMe(); drawList(); live(); }, 60); };
+  const redraw = () => { clearTimeout(tr); tr = setTimeout(() => { if (!$('#rkl')) return; all = build(); drawMe(); drawList(); live(); if (res && res.tier > 0) { recordSnap(res.rating, res.tier).catch(() => {}); } drawEv(); }, 60); };
   const offB = RKB.on(async (t, d) => {
     if (!$('#rkl')) return;
     if (t === 'mine') res = d;
