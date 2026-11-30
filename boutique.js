@@ -680,7 +680,8 @@ async function boutiquePage() {
       <li>${icon('user')}<span><b>Terminer des quêtes</b><br><span class="mute">Profil, séances, pesées, fidélité, réseaux : une fois chacune</span></span><em>10 à 60${coin(18)}</em></li>
       <li>${icon('flame')}<span><b>Quêtes du jour</b><br><span class="mute">3 nouvelles quêtes sport chaque jour, remises à zéro à minuit</span></span><em>+15${coin(18)}</em></li>
       <li>${icon('scale')}<span><b>Enregistrer ta pesée du jour</b><br><span class="mute">Une fois par jour</span></span><em>+${REWARD.poids}${coin(18)}</em></li>
-    </ul></div>`;
+    </ul></div>
+    <div class="wg-ad" data-slot="boutique"></div>`;
   app.querySelectorAll('.wc-how .ic').forEach(i => { i.style.cssText = 'width:26px;height:26px;color:var(--acc);flex:none'; });
 
   const rt = $('#wcretry'); if (rt) rt.onclick = () => boutiquePage();
