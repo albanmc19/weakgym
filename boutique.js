@@ -104,8 +104,27 @@ st.textContent = `
 #wc-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;z-index:80;display:flex;align-items:center;gap:10px;background:var(--card);color:var(--ink);border:1px solid color-mix(in srgb,var(--acc) 55%,var(--line));border-radius:99px;padding:10px 18px 10px 12px;font-weight:600;box-shadow:var(--sh);transition:transform .3s cubic-bezier(.2,.8,.3,1),opacity .3s;pointer-events:none;max-width:calc(100vw - 24px)}
 #wc-toast.on{transform:translate(-50%,0);opacity:1}
 @media(max-width:600px){#wc-toast{bottom:calc(92px + env(safe-area-inset-bottom))}}
+.wc-more>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 0;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:var(--soft);font-weight:600;user-select:none}
+.wc-more>summary::-webkit-details-marker{display:none}
+.wc-more>summary::after{content:'';flex:none;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:-4px 4px 0 0;transition:transform .2s}
+.wc-more[open]>summary::after{transform:rotate(225deg);margin-top:4px}
+.wc-more>summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wc-more:not([open]) .wc-mc,.wc-more[open] .wc-mo{display:none}
+.wc-more>.wc-how li:first-child{border-top:1px solid var(--line)}
 `;
 document.head.appendChild(st);
+
+/* ---------- bandeau déroulant : au-delà de `keep` éléments, le reste est replié dans un <details> ---------- */
+const openMore = new Set();   // bandeaux ouverts (gardés ouverts quand la page se redessine)
+function foldHtml(key, items, keep = 3, noun = 'éléments', wrap = s => s) {
+  if (items.length <= keep) return wrap(items.join(''));
+  const rest = items.slice(keep);
+  return wrap(items.slice(0, keep).join('')) +
+    `<details class="wc-more" data-k="${esc(key)}" ${openMore.has(key) ? 'open' : ''}><summary><span class="wc-mo">Voir les ${rest.length} autres ${noun}</span><span class="wc-mc">Masquer</span></summary>${wrap(rest.join(''))}</details>`;
+}
+function wireFolds() {
+  app.querySelectorAll('details.wc-more').forEach(d => { d.ontoggle = () => { d.open ? openMore.add(d.dataset.k) : openMore.delete(d.dataset.k); }; });
+}
 
 /* ---------- petite fenêtre (même rendu que les autres feuilles de l'appli) ---------- */
 function wcSheet(html) {
@@ -319,8 +338,8 @@ function questsHtml(socials, cl, prof, w) {
   const all = [...dfs, ...nets], nb = all.filter(x => x.done).length;
   const groups = ['Mon profil', 'Séances', 'Pesées', 'Fidélité', 'Boutique', 'Réseaux WeakGym'];
   return dailyHtml(cl) + `<h3 class="wc-gh" style="margin-top:26px">Quêtes uniques</h3><p class="mute" style="margin:0">${nb} / ${all.length} quêtes terminées</p>` + groups.map(g => {
-    const l = all.filter(x => x.g === g);
-    return l.length ? `<h3 class="wc-gh">${g}</h3>${l.map(x => x.html).join('')}`
+    const l = all.filter(x => x.g === g).sort((a, b) => a.done - b.done);   // à faire d'abord, terminées ensuite (donc repliées)
+    return l.length ? `<h3 class="wc-gh">${g}</h3>${foldHtml('q-' + g, l.map(x => x.html), 3, 'quêtes')}`
       : g === 'Réseaux WeakGym' ? `<h3 class="wc-gh">${g}</h3><div class="card wc-empty">Aucune quête réseau pour le moment.${isAdmin ? '<br>Ajoute les liens : Plus › Suis WeakGym › Modifier les liens.' : ''}</div>` : '';
   }).join('');
 }
@@ -372,14 +391,33 @@ const POOL = [
   {id: 'crunchs', type: 'crunch', title: 'Fais 10 crunchs', goal: 10, unit: '', ic: 'dumb', sub: 'Allongé sur le dos, genoux pliés',
    how: 'Allonge-toi sur le dos, genoux pliés, de profil par rapport au téléphone posé au sol à 1,5–2 m. Décolle les épaules du sol à chaque fois.'},
   {id: 'gainage', type: 'plank', title: 'Tiens 20 secondes de gainage', goal: 20, unit: ' s', ic: 'flame', sub: 'Planche, dos bien droit',
-   how: 'Mets-toi en planche (sur les coudes ou les mains), de profil, corps entier visible, à 1,5–2 m. Le chrono avance tant que ton dos est droit.'}
+   how: 'Mets-toi en planche (sur les coudes ou les mains), de profil, corps entier visible, à 1,5–2 m. Le chrono avance tant que ton dos est droit.'},
+  {id: 'fentes', type: 'lunge', title: 'Fais 10 fentes', goal: 10, unit: '', ic: 'dumb', sub: 'Un grand pas, genou arrière vers le sol',
+   how: 'Debout à 2–3 m du téléphone, de la tête aux pieds dans l’image (de face ou de profil). Fais un grand pas, descends jusqu’à plier les genoux à 90°, puis redresse-toi. Alterne les jambes.'},
+  {id: 'talons', type: 'heels', title: 'Fais 20 talons-fesses', goal: 20, unit: '', ic: 'flame', sub: 'Sur place, talons vers les fesses',
+   how: 'Debout, de face, à 2–3 m, tout le corps visible. Cours sur place en ramenant chaque talon vers tes fesses, en alternant.'},
+  {id: 'bras', type: 'arms', title: 'Lève les bras 15 fois', goal: 15, unit: '', ic: 'flame', sub: 'Des hanches jusqu’au-dessus de la tête',
+   how: 'Debout, de face, à 1,5–2 m, buste et bras visibles. Pars bras le long du corps, lève-les tendus au-dessus de la tête, puis redescends.'},
+  {id: 'pont', type: 'bridge', title: 'Fais 10 ponts fessiers', goal: 10, unit: '', ic: 'dumb', sub: 'Allongé, monte le bassin',
+   how: 'Allonge-toi sur le dos, genoux pliés, pieds au sol, de profil par rapport au téléphone posé au sol à 1,5–2 m. Monte le bassin jusqu’à aligner épaules, hanches et genoux, puis redescends.'},
+  {id: 'jambes', type: 'legs', title: 'Fais 10 relevés de jambes', goal: 10, unit: '', ic: 'dumb', sub: 'Allongé, jambes tendues à la verticale',
+   how: 'Allonge-toi sur le dos, de profil, corps entier visible, téléphone au sol à 2 m. Jambes tendues, monte-les à la verticale puis redescends sans toucher le sol.'},
+  {id: 'chaise', type: 'wallsit', title: 'Tiens la chaise 20 secondes', goal: 20, unit: ' s', ic: 'flame', sub: 'Dos au mur, cuisses à l’horizontale',
+   how: 'Mets-toi de profil, à 2 m du téléphone, corps entier visible. Dos contre un mur, descends jusqu’à avoir les genoux à 90° comme assis sur une chaise invisible. Le chrono avance tant que tu tiens.'},
+  {id: 'equilibre', type: 'balance', title: 'Tiens 20 secondes sur une jambe', goal: 20, unit: ' s', ic: 'flame', sub: 'Un pied levé, sans bouger',
+   how: 'Debout, de face, à 2–3 m, tout le corps visible. Lève un pied du sol : le chrono avance tant que ton pied reste levé. Tu peux changer de jambe.'}
 ];
 /* tirage identique pour tout le monde, différent chaque jour */
-function dayQuests(day) {
+function pickDay(day, skip = []) {
   let h = 2166136261; for (const c of day) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
   const rnd = () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 4294967296; };
-  const a = POOL.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  const a = POOL.filter(p => !skip.includes(p.id)); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a.slice(0, 3);
+}
+function dayQuests(day) {
+  const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1);
+  const yesterday = pickDay(d.toISOString().slice(0, 10)).map(p => p.id);   // les 3 exos d'hier sont exclus d'aujourd'hui
+  return pickDay(day, yesterday);
 }
 function dailyHtml(cl) {
   const day = dayKey(), qs = dayQuests(day);
@@ -550,6 +588,122 @@ const COUNTERS = {
         out.ok = true; secs += dt; out.msg = 'Tiens bon !'; return out;
       }
     };
+  },
+  /* FENTES — un genou plie à ≤ 115° (descente), puis les deux jambes se redressent (≥ 155°) : 1 fente. De face ou de profil. */
+  lunge() {
+    let count = 0, st = 'init', tD = 0;
+    return {
+      get count() { return count; },
+      feed(lm, asp, now) {
+        const P = mkPt(lm, asp), out = {count: false, ok: false, msg: '', draw: [[11, 12], [23, 24], [11, 23, 25, 27], [12, 24, 26, 28]]};
+        const HL = P(23), HR = P(24), KL = P(25), KR = P(26), AL = P(27), AR = P(28);
+        if ([HL, HR, KL, KR].some(p => p.v < .5) || AL.v < .4 || AR.v < .4) { out.msg = 'Recule : on doit te voir de la tête aux pieds.'; return out; }
+        out.ok = true; const a = Math.min(angleDeg(HL, KL, AL), angleDeg(HR, KR, AR));
+        if (st === 'init') { out.msg = 'Tiens-toi bien droit pour commencer.'; if (a >= 155) st = 'up'; }
+        else if (st === 'up') { out.msg = 'Fais un pas et descends !'; if (a <= 115) { st = 'down'; tD = now; } }
+        else { out.msg = 'Redresse-toi !'; if (a >= 155) { st = 'up'; if (now - tD >= 300) { count++; out.count = true; } } }
+        return out;
+      }
+    };
+  },
+  /* TALONS-FESSES — un talon compte quand la cheville remonte près de la hanche (écart cheville-hanche ≤ 1,0 longueur du buste), puis redescend (≥ 1,4). */
+  heels() {
+    let count = 0; const armed = [true, true];
+    return {
+      get count() { return count; },
+      feed(lm, asp) {
+        const P = mkPt(lm, asp), out = {count: false, ok: false, msg: '', draw: [[11, 12], [23, 24], [11, 23, 25, 27], [12, 24, 26, 28]]};
+        const L = P(11), R = P(12), HL = P(23), HR = P(24), A = [P(27), P(28)];
+        if ([L, R, HL, HR].some(p => p.v < .5) || A.some(a => a.v < .4)) { out.msg = 'Mets-toi de face, à 2–3 m : tout le corps visible.'; return out; }
+        out.ok = true; const sc = dist({x: (L.x + R.x) / 2, y: (L.y + R.y) / 2}, {x: (HL.x + HR.x) / 2, y: (HL.y + HR.y) / 2}); out.msg = 'Talons vers les fesses, en alternant !';
+        [HL, HR].forEach((h, i) => { const rel = (A[i].y - h.y) / sc;
+          if (armed[i] && rel <= 1.0) { armed[i] = false; count++; out.count = true; } else if (!armed[i] && rel >= 1.4) armed[i] = true; });
+        return out;
+      }
+    };
+  },
+  /* LEVÉES DE BRAS — bras le long du corps (poignets sous les épaules), puis poignets au-dessus du nez, puis retour : 1 répétition. */
+  arms() {
+    let count = 0, st = 'init';
+    return {
+      get count() { return count; },
+      feed(lm, asp) {
+        const P = mkPt(lm, asp), out = {count: false, ok: false, msg: '', draw: [[15, 13, 11, 12, 14, 16], [0]]};
+        const L = P(11), R = P(12), N = P(0), LW = P(15), RW = P(16);
+        if ([L, R, N].some(p => p.v < .5) || LW.v < .4 || RW.v < .4) { out.msg = 'Mets-toi de face, à 1,5–2 m : buste et bras visibles.'; return out; }
+        out.ok = true; const shY = (L.y + R.y) / 2, up = LW.y < N.y && RW.y < N.y, down = LW.y > shY && RW.y > shY;
+        if (st === 'init') { out.msg = 'Bras le long du corps pour commencer.'; if (down) st = 'down'; }
+        else if (st === 'down') { out.msg = 'Lève les bras au-dessus de la tête !'; if (up) st = 'up'; }
+        else { out.msg = 'Redescends !'; if (down) { st = 'down'; count++; out.count = true; } }
+        return out;
+      }
+    };
+  },
+  /* PONT FESSIER — de profil, allongé : l'angle épaule-hanche-genou passe de ≤ 140° (bassin au sol) à ≥ 160° (bassin monté), puis redescend. */
+  bridge() {
+    let count = 0, st = 'init';
+    return {
+      get count() { return count; },
+      feed(lm, asp) {
+        const P = mkPt(lm, asp), o = bestSide(P), out = {count: false, ok: false, msg: '', draw: [[o.k.s, o.k.h, o.k.k, o.k.a]]};
+        const dx = Math.abs(o.S.x - o.H.x), dy = Math.abs(o.S.y - o.H.y);
+        if (o.S.v < .5 || o.H.v < .5 || o.K.v < .4 || dx < .1 || dy > dx) { out.msg = 'Allonge-toi sur le dos, de profil, corps entier visible.'; return out; }
+        out.ok = true; const a = angleDeg(o.S, o.H, o.K);
+        if (st === 'init') { out.msg = 'Genoux pliés, bassin au sol pour commencer.'; if (a <= 140) st = 'down'; }
+        else if (st === 'down') { out.msg = 'Monte le bassin !'; if (a >= 160) st = 'up'; }
+        else { out.msg = 'Redescends.'; if (a <= 140) { st = 'down'; count++; out.count = true; } }
+        return out;
+      }
+    };
+  },
+  /* RELEVÉS DE JAMBES — de profil, allongé : l'angle épaule-hanche-cheville passe de ≥ 155° (jambes à plat) à ≤ 115° (jambes à la verticale), puis redescend. */
+  legs() {
+    let count = 0, st = 'init';
+    return {
+      get count() { return count; },
+      feed(lm, asp) {
+        const P = mkPt(lm, asp), o = bestSide(P), out = {count: false, ok: false, msg: '', draw: [[o.k.s, o.k.h, o.k.a]]};
+        const dx = Math.abs(o.S.x - o.H.x), dy = Math.abs(o.S.y - o.H.y);
+        if (o.S.v < .5 || o.H.v < .5 || o.A.v < .4 || dx < .1 || dy > .6 * dx) { out.msg = 'Allonge-toi sur le dos, de profil, corps entier visible.'; return out; }
+        out.ok = true; const a = angleDeg(o.S, o.H, o.A);
+        if (st === 'init') { out.msg = 'Jambes tendues, à plat pour commencer.'; if (a >= 155) st = 'down'; }
+        else if (st === 'down') { out.msg = 'Monte les jambes à la verticale !'; if (a <= 115) st = 'up'; }
+        else { out.msg = 'Redescends doucement.'; if (a >= 150) { st = 'down'; count++; out.count = true; } }
+        return out;
+      }
+    };
+  },
+  /* CHAISE — le chrono avance seulement quand le genou est plié entre 70° et 120° (hanche-genou-cheville). count = secondes tenues. */
+  wallsit() {
+    let secs = 0, last = 0;
+    return {
+      get count() { return Math.floor(secs); },
+      feed(lm, asp, now) {
+        const P = mkPt(lm, asp), o = bestSide(P), out = {count: false, ok: false, msg: '', draw: [[o.k.s, o.k.h, o.k.k, o.k.a]]};
+        const dt = last ? Math.min(now - last, 200) / 1000 : 0; last = now;
+        if (o.H.v < .5 || o.K.v < .5 || o.A.v < .4) { out.msg = 'Mets-toi de profil, corps entier visible.'; return out; }
+        const a = angleDeg(o.H, o.K, o.A);
+        if (a > 120) { out.msg = 'Descends : genoux à 90°, comme assis sur une chaise.'; return out; }
+        if (a < 70) { out.msg = 'Remonte un peu : genoux à 90°.'; return out; }
+        out.ok = true; secs += dt; out.msg = 'Tiens bon !'; return out;
+      }
+    };
+  },
+  /* ÉQUILIBRE — le chrono avance tant qu'un pied est levé (écart de hauteur des chevilles ≥ 0,2 longueur de jambe). count = secondes tenues. */
+  balance() {
+    let secs = 0, last = 0;
+    return {
+      get count() { return Math.floor(secs); },
+      feed(lm, asp, now) {
+        const P = mkPt(lm, asp), out = {count: false, ok: false, msg: '', draw: [[11, 12], [23, 24], [11, 23, 25, 27], [12, 24, 26, 28]]};
+        const HL = P(23), HR = P(24), AL = P(27), AR = P(28);
+        const dt = last ? Math.min(now - last, 200) / 1000 : 0; last = now;
+        if (HL.v < .5 || HR.v < .5 || AL.v < .4 || AR.v < .4) { out.msg = 'Mets-toi de face, à 2–3 m : tout le corps visible.'; return out; }
+        const leg = (AL.y + AR.y) / 2 - (HL.y + HR.y) / 2;
+        if (leg <= 0 || Math.abs(AL.y - AR.y) / leg < .2) { out.msg = 'Lève un pied du sol et garde l’équilibre.'; return out; }
+        out.ok = true; secs += dt; out.msg = 'Tiens bon !'; return out;
+      }
+    };
   }
 };
 
@@ -687,6 +841,7 @@ async function boutiquePage() {
   const rt = $('#wcretry'); if (rt) rt.onclick = () => boutiquePage();
   wireQuests(claimed);
   wireDaily();
+  wireFolds();
   wcHistory();
   app.querySelectorAll('[data-b]').forEach(b => b.onclick = () => {
     const it = CATALOG.find(x => x.id === b.dataset.b), price = prices[it.id];
@@ -726,8 +881,10 @@ async function wcHistory() {
       ...bu.docs.map(d => { const x = d.data(), it = CATALOG.find(i => i.id === x.item); return {at: x.at || 0, amt: -(+x.price || 0), t: 'Achat · ' + (it ? it.name : x.item)}; })
     ].sort((p, q) => q.at - p.at).slice(0, 20);
     if (!document.body.contains(box)) return;
-    box.innerHTML = rows.length ? `<div class="card"><ul class="wc-how">${rows.map(r => `<li><span><b>${esc(r.t)}</b><br><span class="mute">${new Date(r.at).toLocaleDateString('fr-FR', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}</span></span><em class="${r.amt < 0 ? 'neg' : ''}">${r.amt < 0 ? '−' : '+'}${fmtN(Math.abs(r.amt))}${coin(18)}</em></li>`).join('')}</ul></div>`
+    const li = r => `<li><span><b>${esc(r.t)}</b><br><span class="mute">${new Date(r.at).toLocaleDateString('fr-FR', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}</span></span><em class="${r.amt < 0 ? 'neg' : ''}">${r.amt < 0 ? '−' : '+'}${fmtN(Math.abs(r.amt))}${coin(18)}</em></li>`;
+    box.innerHTML = rows.length ? `<div class="card">${foldHtml('hist', rows.map(li), 3, 'opérations', s => `<ul class="wc-how">${s}</ul>`)}</div>`
       : '<div class="card wc-empty">Aucune opération pour le moment.</div>';
+    wireFolds();
   } catch (e) { box.innerHTML = ''; }
 }
 
