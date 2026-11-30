@@ -1147,6 +1147,7 @@ async function exercisesPage(cat, eid) {
       ${e.desc ? `<section class="xsec"><h2>Description</h2><div class="xtx">${esc(e.desc)}</div></section>` : ''}
       ${e.comment ? `<section class="xsec"><h2>Commentaire</h2><div class="xcal xtx">${esc(e.comment)}</div></section>` : ''}
       ${!e.desc && !e.comment && !hv && !th ? `<div class="xemp" style="margin-top:20px">Cet exercice n’a pas encore de détails.${isAdmin ? ' Clique sur « Modifier » pour en ajouter.' : ''}</div>` : ''}
+      <div class="wg-ad" data-slot="exercices"></div>
       ${isAdmin ? (e.virtual ? '<div class="adm"><button id="xim">Importer pour pouvoir modifier</button></div>' : '<div class="adm"><button class="alt" id="xed">Modifier</button><button class="del" id="xrm">Supprimer</button></div>') : ''}
       ${more.length ? `<section class="xsec" style="margin-top:34px"><h2>Dans la même catégorie</h2><div class="cxl">${more.map(x => card(x, false)).join('')}</div></section>` : ''}</div>`;
     (e.virtual ? Promise.resolve({exists: false}) : db.collection('exercisePages').doc(e.id).get()).then(d => {
@@ -1190,7 +1191,7 @@ async function exercisesPage(cat, eid) {
       <p class="mute" style="margin:0;max-width:520px">${cat ? 'Tous les exercices de ce groupe musculaire.' : 'Description, vidéo et conseils pour chaque exercice, rangés par groupe musculaire.'}</p>
       <div class="xst"><span>${plur(sub.length, 'exercice')}</span><span>${nv} avec vidéo</span>${cat ? '' : `<span>${plur(filled, 'groupe')} rempli${filled > 1 ? 's' : ''}</span>`}</div>
       <input id="xq" type="search" placeholder="Rechercher un exercice…" aria-label="Rechercher un exercice" autocomplete="off"></div>
-    ${isAdmin && list.some(e => e.virtual) ? `<div class="card"><b>Catalogue de base</b><p class="mute" style="margin:6px 0 10px">${list.filter(e => e.virtual).length} exercices intégrés (lecture seule). Importe-les pour pouvoir les modifier.</p><button id="xall">Tout importer</button></div>` : ''}<div id="exbody"></div>`;
+    ${isAdmin && list.some(e => e.virtual) ? `<div class="card"><b>Catalogue de base</b><p class="mute" style="margin:6px 0 10px">${list.filter(e => e.virtual).length} exercices intégrés (lecture seule). Importe-les pour pouvoir les modifier.</p><button id="xall">Tout importer</button></div>` : ''}<div id="exbody"></div><div class="wg-ad" data-slot="exercices"></div>`;
   $('#xq').oninput = e => { q = e.target.value; body(); };
   if (isAdmin) $('#xadd').onclick = () => form(null);
   if (isAdmin && $('#xall')) $('#xall').onclick = async function () { this.disabled = true; try { await importLib(LIB); exercisesPage(cat); } catch (x) { alert(x.message); this.disabled = false; } };
@@ -3373,7 +3374,7 @@ const CFG = {
   updated: '29 novembre 2026',
 
   adsenseClient: 'ca-pub-1494144032841410',        // ton identifiant éditeur AdSense, ex. 'ca-pub-1234567890123456'. Vide = aucune pub, aucun bandeau.
-  slots: {classe: '', accueil: ''},      // identifiants des blocs d'annonces (AdSense > Annonces > Par bloc d'annonces). Vide = annonces automatiques seulement.
+  slots: {classe: '', accueil: '', exercices: '', social: '', boutique: ''},      // identifiants des blocs d'annonces (AdSense > Annonces > Par bloc d'annonces). Vide = annonces automatiques seulement.
   googleCmp: false,         // true si tu actives « Confidentialité et messages » dans AdSense (le message de Google remplace alors ce bandeau pour la pub)
   bannerWithoutAds: false   // true pour tester le bandeau même sans identifiant AdSense
 };
