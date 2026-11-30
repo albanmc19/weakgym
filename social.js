@@ -309,7 +309,8 @@ async function socialPage() {
       <a href="#/profil" aria-label="Mon profil">${av(me)}</a></div></div>
     <button id="np" class="soc-new">${SV.plus} Publier une photo</button>
     <div class="seg" id="st"><a href="#" data-t="abo">Abonnements</a><a href="#" data-t="all">Tout le monde</a></div>
-    <div id="feed"><p class="mute">Chargement…</p></div>`;
+    <div id="feed"><p class="mute">Chargement…</p></div>
+    <div class="wg-ad" data-slot="social"></div>`;
   const [ps, fol, fme, st] = await Promise.all([POSTS().orderBy('at', 'desc').limit(60).get(), db.collection('follows').where('from', '==', user.uid).get(), db.collection('follows').where('to', '==', user.uid).get(), newState()]);
   const fset = new Set(fol.docs.map(d => d.data().to)), fromMe = new Set(fme.docs.map(d => d.data().from)); fset.add(user.uid);
   const mutual = id => fset.has(id) && fromMe.has(id);
