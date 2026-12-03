@@ -11,6 +11,9 @@
 /* >>> À REMPLIR : l'adresse de ton Worker Cloudflare (celle qui affiche « WeakGym push : en ligne ») <<< */
 const PUSH_URL = 'https://TON-WORKER.TON-PSEUDO.workers.dev';
 
+/* Clé publique VAPID du Worker (publique, sans danger). Si elle est renseignée, l'appli n'a pas besoin d'appeler le Worker pour s'abonner. */
+const VAPID_PUBLIC = 'BMv46Cr1HWYeJ2L9H-yXHZbW18r0mXt4ntEAM7WN_x647FicvOmBIVtsDvwaDeIVqyu9wYalGv9JXyI-7YlElXk';
+
 const LS = {
   get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -94,6 +97,7 @@ const same = (buf, bytes) => { if (!buf) return false; const a = new Uint8Array(
 let VKEY = null;
 async function vapidKey() {
   if (VKEY) return VKEY;
+  if (VAPID_PUBLIC) { VKEY = VAPID_PUBLIC; return VKEY; }
   if (/TON-WORKER/.test(PUSH_URL)) throw new Error('PUSH_URL non renseignée dans notifs.js');
   try {
     const r = await fetch(PUSH_URL.replace(/\/$/, '') + '/vapid'); if (!r.ok) throw new Error('vapid ' + r.status);
