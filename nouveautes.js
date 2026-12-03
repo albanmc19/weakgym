@@ -20,6 +20,14 @@
 const UPDATES = [
   {
     date: '2026-12-03',
+    title: 'Pop-up des nouveautés',
+    items: [
+      ['Nouveautés', 'À l’ouverture de WeakGym, une petite fenêtre te présente les nouveautés que tu n’as pas encore vues.'],
+      ['Nouveautés', 'Elle ne s’affiche qu’une seule fois par mise à jour. Tu peux toujours tout retrouver dans Compte, onglet Nouveautés.']
+    ]
+  },
+  {
+    date: '2026-12-03',
     title: 'Notifications même appli fermée',
     items: [
       ['Notifications', 'Les rappels et les alertes Social arrivent maintenant même quand l’application est fermée ou que le téléphone est en veille.'],
@@ -83,4 +91,83 @@ function nouveautesPage() {
 
 window.nouveautesPage = nouveautesPage;
 window.wgNews = {label: fmt(UPDATES[0].date), date: UPDATES[0].date};
+
+/* ===== Pop-up « Nouveautés » : s'affiche une seule fois par mise à jour (le premier bloc de UPDATES) ===== */
+const SEEN = 'wg_news_seen';
+const mem = {};
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return mem[k] || null; } };
+const lsSet = (k, v) => { mem[k] = v; try { localStorage.setItem(k, v); } catch (e) {} };
+const newsId = u => u.date + '|' + u.title;
+
+const css = document.createElement('style');
+css.textContent = `
+#wgn{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;padding:18px;background:rgba(5,8,18,.6);backdrop-filter:blur(3px);animation:wgn-f .25s ease both}
+.wgn-c{position:relative;width:min(440px,100%);max-height:86vh;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:24px;box-shadow:var(--sh);padding:26px 22px calc(22px + env(safe-area-inset-bottom,0px));animation:wgn-in .4s cubic-bezier(.2,1.1,.3,1) both}
+.wgn-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;background:color-mix(in srgb,var(--acc) 14%,var(--soft));color:var(--acc);font:800 12px var(--hf);letter-spacing:.06em;text-transform:uppercase}
+.wgn-badge svg{width:14px;height:14px}
+.wgn-t{font:800 clamp(24px,6vw,30px)/1.1 var(--hf);letter-spacing:-.02em;margin:12px 0 4px}
+.wgn-d{color:var(--mute);font-size:14px;margin:0 0 14px}
+.wgn-s{font:800 17px var(--hf);margin:16px 0 8px}.wgn-s span{color:var(--mute);font:500 13px system-ui,sans-serif}
+.wgn-l{list-style:none;margin:0 0 20px;padding:0;display:flex;flex-direction:column;gap:10px}
+.wgn-l li{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:12px 14px;border-radius:16px;background:var(--soft);line-height:1.4;font-size:15px}
+.wgn-tag{padding:2px 9px;border-radius:99px;background:var(--acc);color:var(--acc-ink);font:800 11px var(--hf);letter-spacing:.04em;text-transform:uppercase}
+.wgn-ok{display:block;width:100%;padding:14px;border:0;border-radius:16px;background:var(--acc);color:var(--acc-ink);font:800 17px var(--hf);cursor:pointer}
+.wgn-ok:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 45%,transparent);outline-offset:2px}
+#wgn.out{animation:wgn-o .2s ease both}
+@keyframes wgn-f{from{opacity:0}to{opacity:1}}
+@keyframes wgn-o{to{opacity:0}}
+@keyframes wgn-in{from{opacity:0;transform:translateY(24px) scale(.96)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#wgn,.wgn-c{animation:none!important}}
+`;
+document.head.appendChild(css);
+
+const SPARK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>';
+
+function showNews(list) {
+  const one = list.length === 1;
+  const el = document.createElement('div'); el.id = 'wgn';
+  const items = u => `<ul class="wgn-l">${u.items.map(([t, x]) => `<li><span class="wgn-tag">${esc(t)}</span><span>${esc(x)}</span></li>`).join('')}</ul>`;
+  el.innerHTML = `<div class="wgn-c" role="dialog" aria-modal="true" aria-labelledby="wgn-h">
+    <span class="wgn-badge">${SPARK}Nouveautés</span>
+    <h2 class="wgn-t" id="wgn-h">${one ? esc(list[0].title) : 'WeakGym a évolué'}</h2>
+    <p class="wgn-d">${one ? 'WeakGym a été mis à jour · ' + esc(fmt(list[0].date)) : 'Voici ce qui a changé depuis ta dernière visite'}</p>
+    ${one ? items(list[0]) : list.map(u => `<h3 class="wgn-s">${esc(u.title)} <span>· ${esc(fmt(u.date))}</span></h3>${items(u)}`).join('')}
+    <button type="button" class="wgn-ok">C’est parti</button>
+  </div>`;
+  const prevFocus = document.activeElement, prevOv = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+  const close = () => {
+    if (el.classList.contains('out')) return;
+    el.classList.add('out'); document.removeEventListener('keydown', onKey, true);
+    document.body.style.overflow = prevOv;
+    setTimeout(() => el.remove(), 220);
+    try { prevFocus && prevFocus.focus && prevFocus.focus(); } catch (e) {}
+  };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey, true);
+  el.addEventListener('click', e => { if (e.target === el) close(); });
+  el.querySelector('.wgn-ok').onclick = close;
+  document.body.appendChild(el);
+  el.querySelector('.wgn-ok').focus();
+}
+
+/* attend que l'appli soit prête (compte connecté, pas en séance, rien d'ouvert), puis affiche une seule fois
+   toutes les mises à jour pas encore vues (au plus 4). Première fois sur cet appareil : seulement la dernière. */
+(function gate() {
+  const ids = UPDATES.map(newsId), id = ids[0];
+  const unseen = () => { const seen = lsGet(SEEN), k = seen ? ids.indexOf(seen) : -1; return k === 0 ? [] : k > 0 ? UPDATES.slice(0, Math.min(k, 4)) : [UPDATES[0]]; };
+  if (!unseen().length) return;
+  const tick = setInterval(() => {
+    if (lsGet(SEEN) === id) { clearInterval(tick); return; }
+    if (document.hidden) return;
+    let ready = false, fresh = false;
+    try { ready = typeof user !== 'undefined' && !!user; fresh = ready && typeof myProf !== 'undefined' && myProf && myProf.onboarded === false; } catch (e) {}
+    if (!ready) return;
+    if (fresh) { if (lsGet(SEEN) == null) { lsSet(SEEN, id); clearInterval(tick); } return; }   // tout nouveau compte : pas de pop-up
+    if (/^#\/seance\//.test(location.hash || '') || document.querySelector('.modal, #wgn')) return;
+    const a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    const list = unseen(); clearInterval(tick); lsSet(SEEN, id); if (list.length) showNews(list);   // marqué comme vu dès l'affichage
+  }, 1500);
+})();
 })();
