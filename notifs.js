@@ -9,7 +9,7 @@
 'use strict';
 
 /* >>> À REMPLIR : l'adresse de ton Worker Cloudflare (celle qui affiche « WeakGym push : en ligne ») <<< */
-const PUSH_URL = 'https://TON-WORKER.TON-PSEUDO.workers.dev';
+const PUSH_URL = 'https://weakgym.albanmc29.workers.dev';
 
 /* Clé publique VAPID du Worker (publique, sans danger). Si elle est renseignée, l'appli n'a pas besoin d'appeler le Worker pour s'abonner. */
 const VAPID_PUBLIC = 'BMv46Cr1HWYeJ2L9H-yXHZbW18r0mXt4ntEAM7WN_x647FicvOmBIVtsDvwaDeIVqyu9wYalGv9JXyI-7YlElXk';
