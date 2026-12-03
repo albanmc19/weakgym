@@ -1,8 +1,8 @@
 /* Service worker WeakGym : installation comme une appli + notifications push.
    Réseau d'abord (les mises à jour du site arrivent tout de suite), cache en secours si le réseau est coupé.
    Firebase/Google ne sont jamais mis en cache. */
-const CACHE = 'weakgym-v3';
-const SHELL = ['./', 'index.html', 'social.js', 'social.css', 'classe.js', 'classe.css', 'live.js', 'update.js', 'boutique.js', 'notifs.js', 'ios-compat.js', 'i18n-dict.js', 'i18n-ru.js', 'i18n.js', 'manifest.webmanifest', 'notifications.json', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'weakgym-v4';
+const SHELL = ['./', 'index.html', 'social.js', 'social.css', 'classe.js', 'classe.css', 'live.js', 'update.js', 'boutique.js', 'connexion.js', 'notifs.js', 'ios-compat.js', 'i18n-dict.js', 'i18n-ru.js', 'i18n.js', 'manifest.webmanifest', 'notifications.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   /* un fichier absent ne bloque plus tout le cache (addAll échoue en bloc) */
