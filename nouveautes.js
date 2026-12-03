@@ -19,6 +19,15 @@
 
 const UPDATES = [
   {
+    date: '2026-12-03',
+    title: 'Notifications même appli fermée',
+    items: [
+      ['Notifications', 'Les rappels et les alertes Social arrivent maintenant même quand l’application est fermée ou que le téléphone est en veille.'],
+      ['Séances', 'Correction de l’accès refusé sur les séances proposées.'],
+      ['Annonces', 'Les annonces de WeakGym sont de nouveau lisibles par tous les membres.']
+    ]
+  },
+  {
     date: '2026-11-27',
     title: 'La marche sur tapis compte pour le classé',
     items: [
