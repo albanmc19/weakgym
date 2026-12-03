@@ -2,11 +2,28 @@
    Réseau d'abord (les mises à jour du site arrivent tout de suite), cache en secours si le réseau est coupé.
    Firebase/Google ne sont jamais mis en cache. */
 const CACHE = 'weakgym-v4';
-const SHELL = ['./', 'index.html', 'social.js', 'social.css', 'classe.js', 'classe.css', 'live.js', 'update.js', 'boutique.js', 'connexion.js', 'notifs.js', 'ios-compat.js', 'i18n-dict.js', 'i18n-ru.js', 'i18n.js', 'manifest.webmanifest', 'notifications.json', 'icon-192.png', 'icon-512.png'];
+const SHELL = ['./', 'index.html', 'social.js', 'social.css', 'classe.js', 'classe.css', 'live.js', 'update.js', 'boutique.js', 'connexion.js', 'notifs.js', 'nouveautes.js', 'ios-compat.js', 'i18n-dict.js', 'i18n-ru.js', 'i18n.js', 'manifest.webmanifest', 'notifications.json', 'icon-192.png', 'icon-512.png'];
 
+/* Notification « WeakGym a été mis à jour » : seulement si c'est une mise à jour (pas la 1re installation),
+   si les notifications sont activées (abonnement push présent) et si l'appli n'est pas déjà à l'écran
+   (là, c'est la pop-up Nouveautés de l'appli qui prévient). */
+async function notifyUpdate() {
+  try {
+    if (Notification.permission !== 'granted') return;
+    if (!(await self.registration.pushManager.getSubscription())) return;
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (list.some(c => c.visibilityState === 'visible')) return;
+    await self.registration.showNotification('WeakGym a été mis à jour 💪', {
+      body: 'Viens faire un tour voir les nouveautés !',
+      icon: 'apple-touch-icon.png', badge: 'icon-192.png',
+      tag: 'wg-update', vibrate: [60, 40, 60], timestamp: Date.now(), data: { hash: '#/' }
+    });
+  } catch (x) {}
+}
 self.addEventListener('install', e => {
+  const isUpdate = !!self.registration.active;   // un ancien service worker tourne déjà = c'est une mise à jour
   /* un fichier absent ne bloque plus tout le cache (addAll échoue en bloc) */
-  e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(SHELL.map(u => c.add(u)))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(SHELL.map(u => c.add(u)))).then(() => isUpdate ? notifyUpdate() : 0).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
