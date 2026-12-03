@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com https://apis.google.com https://cdn.jsdelivr.net https://*.googlesyndication.com https://*.googleadservices.com https://www.googletagservices.com https://*.adtrafficquality.google https://*.doubleclick.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://cdn.jsdelivr.net https://api.spotify.com https://accounts.spotify.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://*.googlesyndication.com https://*.adtrafficquality.google https://*.doubleclick.net https://*.google.com https://*.googleadservices.com; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://open.spotify.com https://*.firebaseapp.com https://accounts.google.com https://apis.google.com https://*.doubleclick.net https://*.googlesyndication.com https://*.adtrafficquality.google https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com https://apis.google.com https://cdn.jsdelivr.net https://*.googlesyndication.com https://*.googleadservices.com https://www.googletagservices.com https://*.adtrafficquality.google https://*.doubleclick.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.workers.dev https://cdn.jsdelivr.net https://api.spotify.com https://accounts.spotify.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://*.googlesyndication.com https://*.adtrafficquality.google https://*.doubleclick.net https://*.google.com https://*.googleadservices.com; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://open.spotify.com https://*.firebaseapp.com https://accounts.google.com https://apis.google.com https://*.doubleclick.net https://*.googlesyndication.com https://*.adtrafficquality.google https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(self!==top){document.documentElement.style.display='none';try{top.location=self.location}catch(e){}}</script>
 <meta name="theme-color" content="#f2f4f9" media="(prefers-color-scheme: light)">
@@ -592,7 +592,7 @@ auth.onAuthStateChanged(async u => {
   if (user && myProf.onboarded === undefined && myProf.seen === undefined && !myProf.name) myProf.onboarded = false;
   const refId = user && myProf.seen === undefined && !myProf.name && !myProf.refBy && refGet() !== user.uid ? refGet() : '';   // nouveau compte arrivé via un lien de parrainage
   if (user) db.collection('users').doc(user.uid).set({name: myProf.name || nm(user), email: user.email, seen: Date.now(), ...(myProf.joined ? {} : {joined: Date.parse(u.metadata && u.metadata.creationTime) || Date.now()}), ...(refId ? {refBy: refId} : {})}, {merge: true}).then(() => { if (refId) { try { localStorage.removeItem(REFKEY); } catch (e) {} } return myProf.onboarded === false ? db.collection('users').doc(user.uid).set({onboarded: false}, {merge: true}) : null; }).catch(() => {});
-  beatSync(); setWho(); Promise.resolve(route()).catch(() => {}).then(hideSplash); notifCheck(); try { window.wgPush && wgPush.sync(); } catch (e) {}
+  beatSync(); setWho(); Promise.resolve(route()).catch(() => {}).then(hideSplash); notifCheck(); try { annStart(); loginNotifCheck(); } catch (e) {} try { window.wgPush && wgPush.sync(); } catch (e) {}
 });
 $('#out').onclick = () => { bye(); stopRest(); auth.signOut(); };
 addEventListener('hashchange', route);
@@ -944,8 +944,8 @@ async function musicPage() {
 async function plusPage() {
   const row = (h, t, sub) => `<a class="card item" href="${h}"><span><b>${t}</b><br><span class="mute">${sub}</span></span><span class="mute">›</span></a>`;
   app.innerHTML = `<h1>${esc(nm(user))}</h1><p class="mute">${esc(user.email)}${isAdmin ? ' · administrateur' : ''}</p>
-  ${row('#/profil', 'Mon profil', 'Photo, abonnés, statut')}${row('#/poids', 'Mon poids', 'Suivi et import Basic-Fit')}${row('#/membres', 'Membres', 'Trouver et suivre des personnes')}${row('#/musique', 'Musique', 'Spotify, playlists, lecture')}${row('#/parrainage', 'Parrainage', 'Invite tes amis à rejoindre WeakGym')}<h2>Confidentialité</h2>${row('#/confidentialite', 'Politique de confidentialité', 'Tes données, tes droits')}${row('#/cookies', 'Paramètres des cookies', 'Publicité et stockage')}
-  ${isAdmin ? '<h2>Administration</h2>' + row('#/activite', 'Activité', 'Ce que font les inscrits') + row('#/admin', 'Gérer les séances', 'Créer, modifier, copier') + row('#/inscrits', 'Inscrits', 'Bloquer, supprimer, écrire') : ''}
+  ${row('#/profil', 'Mon profil', 'Photo, abonnés, statut')}${row('#/poids', 'Mon poids', 'Suivi et import Basic-Fit')}${row('#/membres', 'Membres', 'Trouver et suivre des personnes')}${row('#/musique', 'Musique', 'Spotify, playlists, lecture')}${row('#/parrainage', 'Parrainage', 'Invite tes amis à rejoindre WeakGym')}${isAdmin ? '' : row('#/proposer', 'Proposer une séance', 'Elle rejoint le calendrier si elle est acceptée')}<h2>Confidentialité</h2>${row('#/confidentialite', 'Politique de confidentialité', 'Tes données, tes droits')}${row('#/cookies', 'Paramètres des cookies', 'Publicité et stockage')}
+  ${isAdmin ? '<h2>Administration</h2>' + row('#/activite', 'Activité', 'Ce que font les inscrits') + row('#/propositions', 'Séances proposées', 'Relire et valider celles des membres') + row('#/admin', 'Gérer les séances', 'Créer, modifier, copier') + row('#/inscrits', 'Inscrits', 'Bloquer, supprimer, écrire') : ''}
   ${prefsHtml()}<div id="wcsoc"></div><h2>Compte</h2><button id="lo" class="alt" style="width:100%">Se déconnecter</button>`;
   $('#lo').onclick = () => { bye(); stopRest(); auth.signOut(); };
   wirePrefs();
@@ -1301,6 +1301,8 @@ async function route() {
     if (page === 'messages') return await messagesPage(id);
     if (page === 'seances') return await listSessions();
     if (page === 'historique') return await historyPage();
+    if (page === 'proposer') return await proposePage(id);
+    if (page === 'propositions' && isAdmin) return await proposalsAdmin();
     if (page === 'admin' && isAdmin) return id ? await editSession(id === 'new' ? null : id, extra) : await adminList();
     await home(); return addInstall();
   } catch (e) { app.innerHTML = `<div class="card">Erreur : ${esc(e.message)}</div>`; }
@@ -1316,10 +1318,11 @@ async function home() {
   const t = today(), list = await all();
   const s = list.find(x => x.date === t) || [...list].reverse().find(x => x.date > t) || list[0];
   ICO.scale = '<path d="M12 3v18M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>';
-  let hist = null, st = null, w = null;
+  let hist = null, st = null, w = null, pend = 0;
   await Promise.all([
     getHistory(user.uid).then(h => { hist = h; st = computeStats(h.done); }).catch(() => {}),
-    db.collection('weights').where('uid', '==', user.uid).get().then(r => { const l = r.docs.map(d => d.data()).sort((a, b) => a.date < b.date ? -1 : 1); w = l.length ? l[l.length - 1] : null; }).catch(() => {})
+    db.collection('weights').where('uid', '==', user.uid).get().then(r => { const l = r.docs.map(d => d.data()).sort((a, b) => a.date < b.date ? -1 : 1); w = l.length ? l[l.length - 1] : null; }).catch(() => {}),
+    isAdmin ? db.collection('proposals').where('status', '==', 'pending').get().then(r => { pend = r.size; }).catch(() => {}) : null
   ]);
   const first = (myProf.name || nm(user)).split(' ')[0], h = new Date().getHours();
   const hello = h < 5 || h >= 18 ? 'Bonsoir' : h < 12 ? 'Bonjour' : 'Bon après-midi';
@@ -1335,7 +1338,7 @@ async function home() {
   ${s ? `<a class="card hs" href="#/seance/${esc(s.id)}"><span class="kicker">${label}</span><span class="hst">${esc(s.title)}</span>${sTag(s)}<span class="mute">${s.exercises.length} exercice${s.exercises.length > 1 ? 's' : ''}${s.date !== t ? ' · ' + esc(fmt(s.date)) : ''}</span>${dn ? `<div class="bar"><i style="width:${Math.round(dn.n / Math.max(1, dn.total) * 100)}%"></i></div>` : ''}<span class="btn">${cta}</span></a>` : (isAdmin ? '<a class="btn" href="#/admin/new">Créer la première séance</a>' : (myProf.mode === 'perso' ? '<a class="card hs" href="#/perso"><span class="kicker">Mode perso</span><span class="hst">Mes séances</span><span class="mute">Crée ou lance tes propres séances, avec l’aide de l’assistant.</span><span class="btn">Ouvrir mes séances</span></a>' : ''))}
   ${st ? `<div class="stats s3"><div class="stat"><b>${st.week}</b><span>Cette semaine</span></div><div class="stat"><b>${st.cur}</b><span>Jour${st.cur > 1 ? 's' : ''} d’affilée</span></div><div class="stat"><b>${st.total}</b><span>Au total</span></div></div>` : ''}
   <div id="wcdl"></div>
-  <div class="qa">${tile('#/calendrier', 'cal', 'Calendrier', 'Toutes les séances')}${tile('#/perso', 'user', 'Ma séance perso', 'Tes propres séances')}${tile('#/progres', 'chart', 'Progrès', 'Charges et séries')}${tile('#/poids', 'scale', 'Poids', w ? fmtNum(w.kg) + ' kg · ' + short(w.date) : 'Ajouter une pesée')}${tile('#/musique', 'music', 'Musique', 'Spotify')}${tile('#/messages', 'chat', 'Messages', unread ? `${unread} non lu${unread > 1 ? 's' : ''}` : 'Écrire à Alban', unread || '')}${tile('#/membres', 'users', 'Membres', 'Suivre des personnes')}${isAdmin ? tile('#/admin', 'pen', 'Gérer', 'Séances et inscrits') : ''}</div>
+  <div class="qa">${tile('#/calendrier', 'cal', 'Calendrier', 'Toutes les séances')}${tile('#/perso', 'user', 'Ma séance perso', 'Tes propres séances')}${tile('#/progres', 'chart', 'Progrès', 'Charges et séries')}${tile('#/poids', 'scale', 'Poids', w ? fmtNum(w.kg) + ' kg · ' + short(w.date) : 'Ajouter une pesée')}${tile('#/musique', 'music', 'Musique', 'Spotify')}${tile('#/messages', 'chat', 'Messages', unread ? `${unread} non lu${unread > 1 ? 's' : ''}` : 'Écrire à Alban', unread || '')}${tile('#/membres', 'users', 'Membres', 'Suivre des personnes')}${isAdmin ? tile('#/admin', 'pen', 'Gérer', pend ? pend + ' séance' + (pend > 1 ? 's' : '') + ' à valider' : 'Séances et inscrits', pend || '') : tile('#/proposer', 'pen', 'Proposer', 'Ta séance au calendrier')}</div>
   <div class="wg-ad" data-slot="accueil"></div>`;
   try { window.wcLoginMount && wcLoginMount(document.getElementById('wcdl')); } catch (e) {}   // Connexion quotidienne (connexion.js)
 }
@@ -1353,7 +1356,8 @@ const delMsg = n => `Supprimer définitivement ${n > 1 ? n + ' séances' : 'cett
 
 async function adminList() {
   const list = await all(), t = today(), sel = new Set();
-  app.innerHTML = `<h1>Gérer les séances</h1><p class="row"><a class="btn" href="#/admin/new">+ Nouvelle séance</a><a class="btn alt" href="#/inscrits">Inscrits</a></p>` +
+  const pend = (await db.collection('proposals').where('status', '==', 'pending').get().catch(() => ({size: 0}))).size;
+  app.innerHTML = `<h1>Gérer les séances</h1><p class="row"><a class="btn" href="#/admin/new">+ Nouvelle séance</a><a class="btn alt" href="#/propositions">Propositions${pend ? ' (' + pend + ')' : ''}</a><a class="btn alt" href="#/inscrits">Inscrits</a></p>` +
     (list.length ? `<p class="row" style="flex-wrap:wrap"><button class="alt" id="sall">Tout sélectionner</button><button class="alt" id="spast">Sélectionner les séances passées</button><button class="alt" id="snone" hidden>Tout désélectionner</button><button class="del" id="sbulk" hidden></button></p><p class="row" id="scatw" hidden style="flex-wrap:nowrap"><select id="scat" aria-label="Catégorie pour les séances sélectionnées">${sOpts('', 'Aucune catégorie')}</select><button class="alt" id="scatgo" style="flex:none">Appliquer à la sélection</button></p>` +
     list.map(s => `<div class="card"><label style="display:flex;gap:12px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-sel="${esc(s.id)}" aria-label="Sélectionner ${esc(s.title)}" style="width:22px;height:22px;flex:none;margin:2px 0 0;padding:0"><span><b>${esc(s.title)}</b>${sTag(s)}<br><span class="mute">${fmt(s.date)} · ${s.exercises.length} exercices</span></span></label>
     <p class="row" style="margin:10px 0 0;flex-wrap:wrap"><a class="btn alt" href="#/seance/${s.id}">Voir le suivi</a><a class="btn alt" href="#/admin/${s.id}">Modifier</a><button class="alt" data-dup="${s.id}">Copier…</button><button class="del" data-del="${s.id}">Supprimer</button></p></div>`).join('')
@@ -1517,7 +1521,7 @@ function copyModal(src) {
     const v = q('#cd').value, list = dates.length ? dates : (v ? [v] : []);
     if (!list.length) return;
     const b = db.batch(), ids = [], cv = q('#ccat').value, cat = cv === 'keep' ? src.cat : cv;
-    list.forEach(d => { const r = db.collection('sessions').doc(); ids.push(r.id); b.set(r, {title: src.title, date: d, ...(SCATS[cat] ? {cat} : {}), exercises: clone(src.exercises)}); });
+    list.forEach(d => { const r = db.collection('sessions').doc(); ids.push(r.id); b.set(r, {title: src.title, date: d, ...(SCATS[cat] ? {cat} : {}), ...(src.author ? {author: src.author} : {}), exercises: clone(src.exercises)}); });
     try { await b.commit(); } catch (e) { return alert(e.message); }
     close();
     if (ids.length === 1) location.hash = '#/admin/' + ids[0];
@@ -1575,7 +1579,7 @@ async function calendarPage() {
     $('#ctoday').onclick = async () => { const n = new Date(); cal.y = n.getFullYear(); cal.m = n.getMonth(); cal.sel = today(); await loadLogs(); draw(); };
     if ($('#cph')) $('#cph').onclick = async () => {
       const s = sessions.find(x => x.id === $('#cps').value);
-      try { await db.collection('sessions').add({title: s.title, date: cal.sel, ...(SCATS[s.cat] ? {cat: s.cat} : {}), exercises: clone(s.exercises)}); calendarPage(); } catch (e) { alert(e.message); }
+      try { await db.collection('sessions').add({title: s.title, date: cal.sel, ...(SCATS[s.cat] ? {cat: s.cat} : {}), ...(s.author ? {author: s.author} : {}), exercises: clone(s.exercises)}); calendarPage(); } catch (e) { alert(e.message); }
     };
     let x0 = null; const g = $('#cg');
     g.ontouchstart = e => { x0 = e.touches[0].clientX; };
@@ -1907,7 +1911,7 @@ const addDays = (k, n) => { const d = new Date(k + 'T12:00'); d.setDate(d.getDat
 const LIM = {name: 80, sets: 10, reps: 20, load: 30, rest: 20, notes: 200, video: 300};
 // Catégorie d'une séance : hypertrophie / force / endurance (champ "cat" du document)
 const SCATS = {hyper: 'Hypertrophie', force: 'Force', endu: 'Endurance'};
-const sTag = s => s && SCATS[s.cat] ? `<span class="scat sc-${s.cat}">${SCATS[s.cat]}</span>` : '';
+const sTag = s => (s && SCATS[s.cat] ? `<span class="scat sc-${s.cat}">${SCATS[s.cat]}</span>` : '') + (s && s.author && s.author.name ? `<span class="tag">Par ${esc(String(s.author.name).slice(0, 40))}</span>` : '');
 const sOpts = (v, none) => `<option value="">${none}</option>` + Object.entries(SCATS).map(([k, n]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${n}</option>`).join('');
 const parseLines = t => t.split('\n').map(l => l.trim()).filter(Boolean).slice(0, 40).map(l => {
   const [name, sr, load, rest, notes] = l.split('|').map(x => x.trim()), m = /^(\d+)\s*[x×*]\s*(.+)$/i.exec(sr || '');
@@ -1959,13 +1963,175 @@ async function editSession(id, preset) {
       $('#sv').disabled = true;
       const dates = id ? [s.date] : Array.from({length: s.rep || 1}, (_, k) => addDays(s.date, 7 * k));
       const b = db.batch(); let first;
-      dates.forEach((d, k) => { const r = id ? db.collection('sessions').doc(id) : db.collection('sessions').doc(); if (!k) first = r.id; b.set(r, {title: s.title.trim().slice(0, 100), date: d, ...(SCATS[s.cat] ? {cat: s.cat} : {}), exercises: clone(ex)}); });
+      dates.forEach((d, k) => { const r = id ? db.collection('sessions').doc(id) : db.collection('sessions').doc(); if (!k) first = r.id; b.set(r, {title: s.title.trim().slice(0, 100), date: d, ...(SCATS[s.cat] ? {cat: s.cat} : {}), ...(s.author ? {author: s.author} : {}), exercises: clone(ex)}); });
       try { await b.commit(); } catch (e) { $('#sv').disabled = false; return alert(e.message); }
       location.hash = dates.length > 1 ? '#/calendrier' : '#/seance/' + first;
     };
   };
   draw();
 }
+
+// ===================== Séances proposées par les membres =====================
+// Un membre propose une séance (collection « proposals »). L'admin la relit, l'accepte (elle est alors copiée dans « sessions »
+// avec le champ author = le membre) ou la refuse. À l'acceptation, un document « announcements » prévient les membres.
+const PROP = () => db.collection('proposals');
+const PST = {pending: 'En attente', approved: 'Acceptée', rejected: 'Refusée'};
+const propEx = a => (Array.isArray(a) ? a : []).slice(0, 60).map(e => { const o = {}; Object.keys(LIM).forEach(k => o[k] = String((e && e[k]) || '').trim().slice(0, LIM[k])); if (o.video && !okUrl(o.video)) o.video = ''; o.min = !!(e && e.min === true); return o; }).filter(e => e.name);
+const exItem = e => { const bits = [e.sets && e.reps ? e.sets + ' × ' + e.reps : (e.sets || e.reps), e.load, e.rest && 'repos ' + e.rest].filter(Boolean).join(' · '); return `<li><b>${esc(e.name)}</b>${bits ? ' — ' + esc(bits) : ''}${isTime(e) ? ' <span class="mute">(en minutes)</span>' : ''}${e.notes ? `<br><span class="mute">${esc(e.notes)}</span>` : ''}${e.video ? ' <span class="mute">· vidéo</span>' : ''}</li>`; };
+const exList = a => `<ol style="margin:10px 0 0;padding-left:22px">${propEx(a).map(exItem).join('')}</ol>`;
+const permMsg = e => e && e.code === 'permission-denied' ? 'Accès refusé : ajoute les règles Firestore pour les collections « proposals » et « announcements ».' : (e && e.message) || 'Erreur';
+
+async function proposePage(id) {
+  if (id) return proposalForm(id === 'new' ? null : id);
+  app.innerHTML = `<h1>Proposer une séance</h1><p class="mute">Crée ta séance et envoie-la : si elle est acceptée, elle rejoint le calendrier avec ton nom.</p><p class="row"><a class="btn" href="#/proposer/new">+ Nouvelle proposition</a></p><div id="pl"><p class="mute">Chargement…</p></div>`;
+  let list;
+  try { list = (await PROP().where('uid', '==', user.uid).get()).docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)); }
+  catch (e) { $('#pl').innerHTML = `<p class="err">${esc(permMsg(e))}</p>`; return; }
+  $('#pl').innerHTML = list.length ? list.map(p => `<div class="card"><b>${esc(p.title)}</b>${sTag(p)} <span class="tag">${esc(PST[p.status] || p.status)}</span><br><span class="mute">${(p.exercises || []).length} exercice${(p.exercises || []).length > 1 ? 's' : ''}</span>
+    ${p.status === 'rejected' && p.reason ? `<p class="mute" style="margin:8px 0 0">Motif : ${esc(p.reason)}</p>` : ''}
+    <details style="margin-top:8px"><summary class="mute">Voir les exercices</summary>${exList(p.exercises)}</details>
+    <p class="row" style="margin:10px 0 0;flex-wrap:wrap">${p.status === 'approved' ? (p.sessionId ? `<a class="btn alt" href="#/seance/${esc(p.sessionId)}">Voir dans le calendrier</a>` : '') : `<a class="btn alt" href="#/proposer/${esc(p.id)}">${p.status === 'rejected' ? 'Modifier et renvoyer' : 'Modifier'}</a><button class="del" data-x="${esc(p.id)}">Supprimer</button>`}</p></div>`).join('') : '<p class="mute">Tu n’as encore rien proposé.</p>';
+  $('#pl').querySelectorAll('[data-x]').forEach(b => b.onclick = async () => { if (!confirm('Supprimer cette proposition ?')) return; try { await PROP().doc(b.dataset.x).delete(); } catch (e) { alert(permMsg(e)); } proposePage(); });
+}
+
+async function proposalForm(id) {
+  let s = {title: '', cat: '', exercises: [blank()]};
+  if (id) {
+    let d; try { d = await PROP().doc(id).get(); } catch (e) { d = null; }
+    if (!d || !d.exists || d.data().uid !== user.uid || d.data().status === 'approved') { app.innerHTML = '<h1>Proposition introuvable</h1><p><a class="link" href="#/proposer" style="padding-left:0">← Mes propositions</a></p>'; return; }
+    s = d.data(); s.exercises = (s.exercises && s.exercises.length ? s.exercises : [blank()]).map(e => ({...blank(), ...e}));
+  }
+  s.bulk = '';
+  const known = new Set(DEFAULTS);
+  const field = (i, k, ph, v) => `<input data-i="${i}" data-k="${k}" maxlength="${LIM[k]}" value="${esc(v)}" placeholder="${ph}" aria-label="${ph}">`;
+  const draw = () => {
+    app.innerHTML = `<p style="margin:0"><a class="link" href="#/proposer" style="padding-left:0">← Mes propositions</a></p><h1 style="margin-top:0">${id ? 'Modifier ma proposition' : 'Proposer une séance'}</h1>
+    <p class="mute">Elle sera relue avant d’apparaître dans le calendrier. Tu y seras cité comme auteur.</p>
+    <datalist id="exlist">${[...known].map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    <label for="t">Titre</label><input id="t" maxlength="100" value="${esc(s.title)}" placeholder="Pecs / triceps">
+    <label for="cat">Catégorie</label><select id="cat">${sOpts(s.cat, 'Aucune catégorie')}</select>
+    <div class="card"><label for="bulk" style="margin-top:0">Coller une liste d’exercices</label><textarea id="bulk" rows="4" placeholder="Développé couché | 4x10 | 60 kg | 90 s | tempo 3-1-1">${esc(s.bulk)}</textarea>
+      <p class="mute" style="margin:4px 0 8px;font-size:14px">Une ligne par exercice : nom | séries x reps | charge | repos | consigne</p><button class="alt" id="bulkgo">Ajouter ces exercices</button></div>
+    <h2>Exercices (${s.exercises.length})</h2>${s.exercises.map((e, i) => `<div class="card">
+      <input data-i="${i}" data-k="name" maxlength="${LIM.name}" list="exlist" value="${esc(e.name)}" placeholder="Nom de l'exercice" aria-label="Nom de l'exercice ${i + 1}">
+      <div class="row" style="margin-top:8px">${field(i, 'sets', 'Séries', e.sets)}${field(i, 'reps', 'Reps', e.reps)}${field(i, 'load', 'Charge', e.load)}${field(i, 'rest', 'Repos', e.rest)}</div>
+      <div style="margin-top:8px">${field(i, 'notes', 'Consigne (tempo, technique…)', e.notes)}</div>
+      <label class="keep"><input type="checkbox" data-min="${i}" ${isTime(e) ? 'checked' : ''}><span>Exercice en minutes (décoché = en kg)</span></label>
+      <div style="margin-top:8px"><input type="url" inputmode="url" autocapitalize="off" maxlength="${LIM.video}" data-i="${i}" data-k="video" value="${esc(e.video)}" placeholder="Lien vidéo YouTube ou Vimeo (optionnel)" aria-label="Lien vidéo"></div>
+      <p class="row" style="margin:10px 0 0;flex:none"><button class="link" data-up="${i}" ${i ? '' : 'disabled'}>Monter</button><button class="link" data-down="${i}" ${i < s.exercises.length - 1 ? '' : 'disabled'}>Descendre</button><button class="link" data-cp="${i}">Dupliquer</button><button class="link" data-rm="${i}">Retirer</button></p></div>`).join('')}
+    <p class="row stick"><button class="alt" id="add">+ Ajouter un exercice</button><button id="sv">${id ? 'Enregistrer et renvoyer' : 'Envoyer la proposition'}</button></p>`;
+    const read = () => { s.title = $('#t').value; s.cat = $('#cat').value; s.bulk = $('#bulk').value; app.querySelectorAll('[data-k]').forEach(i => s.exercises[i.dataset.i][i.dataset.k] = i.value); };
+    const on = (sel, f) => app.querySelectorAll(sel).forEach(b => b.onclick = () => { read(); f(+Object.values(b.dataset)[0]); draw(); });
+    const empty = () => s.exercises.length === 1 && !s.exercises[0].name.trim();
+    app.querySelectorAll('[data-min]').forEach(c => c.onchange = () => { s.exercises[+c.dataset.min].min = c.checked; });
+    $('#add').onclick = () => { read(); s.exercises.push(blank()); draw(); };
+    $('#bulkgo').onclick = () => { read(); const n = parseLines(s.bulk).filter(e => e.name); if (!n.length) return; s.exercises = (empty() ? [] : s.exercises).concat(n).slice(0, 60); s.bulk = ''; draw(); };
+    on('[data-rm]', i => s.exercises.splice(i, 1));
+    on('[data-cp]', i => s.exercises.splice(i + 1, 0, {...s.exercises[i]}));
+    on('[data-up]', i => { if (i) [s.exercises[i - 1], s.exercises[i]] = [s.exercises[i], s.exercises[i - 1]]; });
+    on('[data-down]', i => { if (i < s.exercises.length - 1) [s.exercises[i + 1], s.exercises[i]] = [s.exercises[i], s.exercises[i + 1]]; });
+    $('#sv').onclick = async () => {
+      read();
+      const bad = s.exercises.find(e => e.name.trim() && e.video && !okUrl(e.video)); if (bad) return alert('Lien vidéo invalide pour « ' + bad.name + ' » : https:// et YouTube ou Vimeo uniquement.');
+      const ex = propEx(s.exercises), cat = SCATS[s.cat] ? s.cat : null;
+      if (!s.title.trim() || !ex.length) return alert('Il faut un titre et au moins un exercice.');
+      $('#sv').disabled = true;
+      const data = {title: s.title.trim().slice(0, 100), exercises: ex, name: (myProf.name || nm(user)).slice(0, 60), status: 'pending', updatedAt: Date.now()};
+      try {
+        if (id) await PROP().doc(id).update({...data, cat: cat || firebase.firestore.FieldValue.delete(), reason: firebase.firestore.FieldValue.delete()});
+        else {
+          if ((await PROP().where('uid', '==', user.uid).where('status', '==', 'pending').get()).size >= 10) throw new Error('Tu as déjà 10 propositions en attente : attends qu’elles soient traitées.');
+          await PROP().add({...data, ...(cat ? {cat} : {}), uid: user.uid, createdAt: Date.now()});
+        }
+      } catch (e) { $('#sv').disabled = false; return alert(permMsg(e)); }
+      alert('Proposition envoyée. Elle apparaîtra dans le calendrier si elle est acceptée.');
+      location.hash = '#/proposer';
+    };
+  };
+  draw();
+}
+
+async function proposalsAdmin() {
+  app.innerHTML = `<p style="margin:0"><a class="link" href="#/admin" style="padding-left:0">← Gérer les séances</a></p><h1 style="margin-top:0">Séances proposées</h1><div id="pl"><p class="mute">Chargement…</p></div>`;
+  let list;
+  try { list = (await PROP().get()).docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)); }
+  catch (e) { $('#pl').innerHTML = `<p class="err">${esc(permMsg(e))}</p>`; return; }
+  const pend = list.filter(p => p.status === 'pending').reverse(), done = list.filter(p => p.status !== 'pending').slice(0, 30);
+  const when = p => new Date(p.createdAt || 0).toLocaleDateString(WG.loc, {day: 'numeric', month: 'short'});
+  const head = p => `<b>${esc(p.title)}</b>${sTag(p)}<br><span class="mute">Proposée par ${esc(p.name || 'un membre')} · ${esc(when(p))} · ${propEx(p.exercises).length} exercice${propEx(p.exercises).length > 1 ? 's' : ''}</span>`;
+  $('#pl').innerHTML = (pend.length ? pend.map(p => `<div class="card">${head(p)}${exList(p.exercises)}
+      <label for="pd-${esc(p.id)}">Date dans le calendrier</label><input type="date" id="pd-${esc(p.id)}" value="${today()}">
+      <p class="row" style="margin:10px 0 0;flex-wrap:wrap"><button data-ok="${esc(p.id)}">Accepter et ajouter au calendrier</button><button class="del" data-no="${esc(p.id)}">Refuser</button></p></div>`).join('') : '<p class="mute">Aucune séance en attente.</p>')
+    + (done.length ? `<h2>Déjà traitées</h2>` + done.map(p => `<details class="card"><summary>${esc(p.title)} <span class="tag">${esc(PST[p.status] || p.status)}</span> <span class="mute">· ${esc(p.name || '')}</span></summary>${p.reason ? `<p class="mute">Motif : ${esc(p.reason)}</p>` : ''}${exList(p.exercises)}<p class="row" style="margin:10px 0 0;flex-wrap:wrap">${p.sessionId && p.status === 'approved' ? `<a class="btn alt" href="#/seance/${esc(p.sessionId)}">Voir la séance</a>` : ''}<button class="del" data-rm="${esc(p.id)}">Effacer de la liste</button></p></details>`).join('') : '');
+  const by = id => list.find(p => p.id === id), again = () => proposalsAdmin();
+  $('#pl').querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => {
+    const p = by(b.dataset.ok), date = $('#pd-' + p.id).value, ex = propEx(p.exercises);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return alert('Choisis une date.');
+    if (!ex.length) return alert('Cette proposition ne contient aucun exercice valide.');
+    b.disabled = true;
+    const sr = db.collection('sessions').doc(), ar = db.collection('announcements').doc(), bt = db.batch(), now = Date.now(), who = String(p.name || 'Un membre').slice(0, 60);
+    bt.set(sr, {title: String(p.title || 'Séance').slice(0, 100), date, ...(SCATS[p.cat] ? {cat: p.cat} : {}), exercises: ex, author: {uid: p.uid, name: who}, proposalId: p.id});
+    bt.update(PROP().doc(p.id), {status: 'approved', sessionId: sr.id, decidedAt: now, reason: firebase.firestore.FieldValue.delete()});
+    bt.set(ar, {type: 'newSession', sessionId: sr.id, title: String(p.title || 'Séance').slice(0, 100), authorUid: p.uid, authorName: who, createdAt: now});
+    try { await bt.commit(); } catch (e) { b.disabled = false; return alert(permMsg(e)); }
+    again();
+  });
+  $('#pl').querySelectorAll('[data-no]').forEach(b => b.onclick = async () => {
+    const r = prompt('Motif du refus (optionnel, visible par la personne) :'); if (r === null) return;
+    try { await PROP().doc(b.dataset.no).update({status: 'rejected', decidedAt: Date.now(), ...(r.trim() ? {reason: r.trim().slice(0, 200)} : {})}); } catch (e) { return alert(permMsg(e)); }
+    again();
+  });
+  $('#pl').querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { try { await PROP().doc(b.dataset.rm).delete(); } catch (e) { return alert(permMsg(e)); } again(); });
+}
+
+// ---- Notification « nouvelle séance » : un document « announcements » est créé à l'acceptation ; chaque appareil connecté le reçoit en direct ----
+const annSince = () => { try { return +localStorage.getItem('wg_nann_' + user.uid) || 0; } catch (e) { return 0; } };
+const annSet = n => { try { localStorage.setItem('wg_nann_' + user.uid, String(n)); } catch (e) {} };
+const NEW_HOOKS = ['Une nouvelle séance vient d’être ajoutée : « {titre} », proposée par {auteur}. Viens voir à quoi elle ressemble 👀', 'Du nouveau dans le calendrier ! « {titre} » par {auteur}. Tu oses la tester ? 💪'];
+let annUnsub = null;
+function annStart() {
+  if (annUnsub) { try { annUnsub(); } catch (e) {} annUnsub = null; }
+  if (!user) return;
+  let since = annSince(); if (!since) { since = Date.now(); annSet(since); }
+  try { annUnsub = db.collection('announcements').where('createdAt', '>', since).onSnapshot(sn => annHandle(sn.docChanges().filter(c => c.type === 'added').map(c => ({id: c.doc.id, ...c.doc.data()}))), () => {}); } catch (e) {}
+}
+async function annHandle(items) {
+  try {
+    if (!user) return;
+    items = items.filter(a => a && a.type === 'newSession' && a.createdAt > annSince()).sort((a, b) => b.createdAt - a.createdAt);
+    if (!items.length) return;
+    annSet(items[0].createdAt);
+    if (isAdmin || myProf.onboarded === false || myProf.notif !== true || myProf.notifSession === false || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const c = await notifCfg(), n = c.newSession || {}; if (c.enabled === false || n.enabled === false) return;
+    const a = items[0], vars = {titre: a.title, auteur: a.authorName || 'un membre', prenom: (myProf.name || nm(user)).split(' ')[0]};
+    let body;
+    if (items.length > 1) body = items.length + ' nouvelles séances viennent d’être ajoutées au calendrier. Viens voir !';
+    else if (a.authorUid === user.uid) body = 'Bonne nouvelle : ta séance « ' + a.title + ' » a été acceptée. Elle est dans le calendrier 🎉';
+    else body = fillTpl(pickOne(Array.isArray(n.hooks) && n.hooks.length ? n.hooks : NEW_HOOKS), vars);
+    await showNotif(c.title, body, 'wg-new-' + a.id);
+  } catch (e) {}
+}
+
+// ---- Rappel « connexion quotidienne » (WeakCoins) ----
+let loginTimer = null;
+async function loginNotifCheck() {
+  try {
+    clearTimeout(loginTimer);
+    if (!user || myProf.onboarded === false || myProf.notif !== true || myProf.notifLogin === false || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const c = await notifCfg(), d = c.dailyLogin || {}; if (c.enabled === false || d.enabled === false) return;
+    const now = new Date(), t = today(), key = 'wg_nlog_' + user.uid;
+    try { if (localStorage.getItem(key) === t) return; } catch (e) {}
+    const at = ((d.hour != null ? d.hour : 10) * 60 + (d.minute || 0)) * 60e3, cur = (now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds()) * 1e3;
+    if (cur < at) { if (at - cur < 12 * 3600e3) loginTimer = setTimeout(loginNotifCheck, at - cur + 1500); return; }   // pas encore l'heure : on retente à l'heure dite si l'appli reste ouverte
+    try { if (window.wcLoginClaimed && await wcLoginClaimed()) return; } catch (e) {}   // si connexion.js sait que le bonus est déjà pris, on ne dérange pas
+    let streak = null; try { streak = window.wcLoginStreak ? await wcLoginStreak() : null; } catch (e) {}
+    const hooks = (Array.isArray(d.hooks) && d.hooks.length ? d.hooks : ['{prenom}, tes WeakCoins du jour t’attendent. Un clic et c’est à toi 🪙']).filter(h => streak || !h.includes('{streak}'));
+    const body = fillTpl(pickOne(hooks.length ? hooks : ['{prenom}, tes WeakCoins du jour t’attendent 🪙']), {prenom: (myProf.name || nm(user)).split(' ')[0], streak});
+    try { localStorage.setItem(key, t); } catch (e) {}
+    await showNotif(c.title, body, 'wg-login-' + t);
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) loginNotifCheck(); });
 
 // ===================== Profils, abonnés, poids =====================
 const safePhoto = p => typeof p === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p) && p.length < 120000 ? p : '';
@@ -2758,6 +2924,8 @@ function wirePrefs() {
     const dd = $('#ndays'); dd.innerHTML = '';
     $('#nsoc').innerHTML = on ? `<label class="chk"><input id="nsc" type="checkbox" ${myProf.notifSocial === false ? '' : 'checked'}> Prévenir quand un membre que je suis publie une photo</label>` : '';
     if (on) $('#nsc').onchange = e => save({notifSocial: e.target.checked ? true : false});
+    $('#nsoc').insertAdjacentHTML('beforeend', on ? `<label class="chk"><input id="nsn" type="checkbox" ${myProf.notifSession === false ? '' : 'checked'}> Prévenir quand une nouvelle séance est ajoutée</label><label class="chk"><input id="nlg" type="checkbox" ${myProf.notifLogin === false ? '' : 'checked'}> Me rappeler de récupérer mes WeakCoins chaque jour</label>` : '');
+    if (on) { $('#nsn').onchange = e => save({notifSession: e.target.checked}); $('#nlg').onchange = e => save({notifLogin: e.target.checked}); }
     if (on && myProf.mode === 'perso') { const days = Array.isArray(myProf.notifDays) ? myProf.notifDays.slice() : (c.defaultPersoDays || [1, 3, 5]).slice(); daysPicker(dd, days, d => save({notifDays: d})); }
   };
   const drawX = () => { $('#pgx').innerHTML = myProf.mode === 'perso' ? '<a class="btn alt" href="#/perso">Gérer mes séances</a>' : ''; };
