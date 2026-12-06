@@ -618,17 +618,17 @@ function nav() {
   try { fab(); } catch (e) {}
   document.title = (unread ? `(${unread}) ` : '') + 'WeakGym';
   const h = location.hash || '#/';
-  const l = [['#/', 'home', 'Accueil', ['#/']], ['#/calendrier', 'cal', 'Calendrier', ['#/calendrier', '#/seances', '#/seance/', '#/historique']], ['#/exercices', 'dumb', 'Exercices', ['#/exercices']], ['#/perso', 'user', '<span class="dk">Ma séance</span><span class="mb">Perso</span>', ['#/perso']], ['#/social', 'planet', 'Social', ['#/social', '#/profil', '#/membres', '#/messages']], ['#/classe', 'trophy', 'Classé', ['#/classe']], ['#/boutique', 'shop', 'Boutique', ['#/boutique']]];
+  const l = [['#/', 'home', 'Accueil', ['#/']], ['#/calendrier', 'cal', 'Calendrier', ['#/calendrier', '#/seances', '#/seance/', '#/historique']], ['#/exercices', 'dumb', 'Exercices', ['#/exercices']], ['#/perso', 'user', '<span class="dk">Ma séance</span><span class="mb">Perso</span>', ['#/perso']], ['#/social', 'planet', 'Social', ['#/social', '#/profil', '#/membres']], ['#/classe', 'trophy', 'Classé', ['#/classe']], ['#/boutique', 'shop', 'Boutique', ['#/boutique']]];
   $('#nav').innerHTML = user ? l.map(([a, i, t, m]) => `<a href="${a}" class="${(a === '#/' ? h === '#/' : m.some(p => h.startsWith(p))) ? 'on' : ''}">${icon(i)}<span>${t}</span>${a === '#/social' && unread ? `<span class="bd">${unread}</span>` : ''}</a>`).join('') : '';
 }
-function watchMsgs() {
+function watchMsgs() {   // tickets d'assistance : admin = tickets non lus par l'admin ; membre = réponses non lues
   if (unsub) unsub(); unsub = null; unread = 0;
   if (!user) return;
-  const q = isAdmin ? db.collection('messages') : db.collection('messages').where('uid', '==', user.uid);
+  const q = isAdmin ? db.collection('tickets').where('readByAdmin', '==', false) : db.collection('tickets').where('uid', '==', user.uid);
   unsub = q.onSnapshot(sn => {
-    const prevU = unread; unread = sn.docs.filter(d => { const m = d.data(); return isAdmin ? m.from === 'user' && !m.readByAdmin : m.from === 'admin' && !m.readByUser; }).length;
+    const prevU = unread; unread = sn.docs.filter(d => { const t = d.data(); return isAdmin ? t.status !== 'closed' : t.readByUser === false; }).length;
     nav();
-    if (unread > prevU && document.hidden && 'Notification' in window && Notification.permission === 'granted') { try { new Notification('WeakGym', {body: isAdmin ? 'Nouveau message d’un inscrit' : 'Nouveau message d’Alban'}); } catch (e) {} }
+    if (unread > prevU && document.hidden && 'Notification' in window && Notification.permission === 'granted') { try { new Notification('WeakGym', {body: isAdmin ? 'Nouveau ticket d’assistance' : 'Réponse à ton ticket d’assistance'}); } catch (e) {} }
   }, () => {});
 }
 
@@ -944,7 +944,7 @@ async function musicPage() {
 async function plusPage() {
   const row = (h, t, sub) => `<a class="card item" href="${h}"><span><b>${t}</b><br><span class="mute">${sub}</span></span><span class="mute">›</span></a>`;
   app.innerHTML = `<h1>${esc(nm(user))}</h1><p class="mute">${esc(user.email)}${isAdmin ? ' · administrateur' : ''}</p>
-  ${row('#/profil', 'Mon profil', 'Photo, abonnés, statut')}${row('#/poids', 'Mon poids', 'Suivi de ton poids')}${row('#/nouveautes', 'Nouveautés', window.wgNews ? 'Dernière mise à jour · ' + wgNews.label : 'Les changements de l’appli')}${row('#/membres', 'Membres', 'Trouver et suivre des personnes')}${row('#/musique', 'Musique', 'Spotify, playlists, lecture')}${row('#/parrainage', 'Parrainage', 'Invite tes amis à rejoindre WeakGym')}${isAdmin ? '' : row('#/proposer', 'Proposer une séance', 'Elle rejoint le calendrier si elle est acceptée')}<h2>Confidentialité</h2>${row('#/confidentialite', 'Politique de confidentialité', 'Tes données, tes droits')}${row('#/cookies', 'Paramètres des cookies', 'Publicité et stockage')}
+  ${row('#/profil', 'Mon profil', 'Photo, abonnés, statut')}${row('#/poids', 'Mon poids', 'Suivi de ton poids')}${row('#/assistance', isAdmin ? 'Tickets d’assistance' : 'Assistance', isAdmin ? 'Les demandes des membres' : 'Un problème ? Ouvre un ticket')}${row('#/nouveautes', 'Nouveautés', window.wgNews ? 'Dernière mise à jour · ' + wgNews.label : 'Les changements de l’appli')}${row('#/membres', 'Membres', 'Trouver et suivre des personnes')}${row('#/musique', 'Musique', 'Spotify, playlists, lecture')}${row('#/parrainage', 'Parrainage', 'Invite tes amis à rejoindre WeakGym')}${isAdmin ? '' : row('#/proposer', 'Proposer une séance', 'Elle rejoint le calendrier si elle est acceptée')}<h2>Confidentialité</h2>${row('#/confidentialite', 'Politique de confidentialité', 'Tes données, tes droits')}${row('#/cookies', 'Paramètres des cookies', 'Publicité et stockage')}
   ${isAdmin ? '<h2>Administration</h2>' + row('#/activite', 'Activité', 'Ce que font les inscrits') + row('#/propositions', 'Séances proposées', 'Relire et valider celles des membres') + row('#/admin', 'Gérer les séances', 'Créer, modifier, copier') + row('#/inscrits', 'Inscrits', 'Bloquer, supprimer, écrire') : ''}
   ${prefsHtml()}<div id="wcsoc"></div><h2>Compte</h2><button id="lo" class="alt" style="width:100%">Se déconnecter</button>`;
   $('#lo').onclick = () => { bye(); stopRest(); auth.signOut(); };
@@ -1300,6 +1300,7 @@ async function route() {
     if (page === 'nouveautes' && window.nouveautesPage) return nouveautesPage();
     if (page === 'exercices') return await exercisesPage(id, extra);
     if (page === 'messages') return await messagesPage(id);
+    if (page === 'assistance' && window.assistancePage) return await assistancePage(id);
     if (page === 'seances') return await listSessions();
     if (page === 'historique') return await historyPage();
     if (page === 'proposer') return await proposePage(id);
@@ -1339,7 +1340,7 @@ async function home() {
   ${s ? `<a class="card hs" href="#/seance/${esc(s.id)}"><span class="kicker">${label}</span><span class="hst">${esc(s.title)}</span>${sTag(s)}<span class="mute">${s.exercises.length} exercice${s.exercises.length > 1 ? 's' : ''}${s.date !== t ? ' · ' + esc(fmt(s.date)) : ''}</span>${dn ? `<div class="bar"><i style="width:${Math.round(dn.n / Math.max(1, dn.total) * 100)}%"></i></div>` : ''}<span class="btn">${cta}</span></a>` : (isAdmin ? '<a class="btn" href="#/admin/new">Créer la première séance</a>' : (myProf.mode === 'perso' ? '<a class="card hs" href="#/perso"><span class="kicker">Mode perso</span><span class="hst">Mes séances</span><span class="mute">Crée ou lance tes propres séances, avec l’aide de l’assistant.</span><span class="btn">Ouvrir mes séances</span></a>' : ''))}
   ${st ? `<div class="stats s3"><div class="stat"><b>${st.week}</b><span>Cette semaine</span></div><div class="stat"><b>${st.cur}</b><span>Jour${st.cur > 1 ? 's' : ''} d’affilée</span></div><div class="stat"><b>${st.total}</b><span>Au total</span></div></div>` : ''}
   <div id="wcdl"></div>
-  <div class="qa">${tile('#/calendrier', 'cal', 'Calendrier', 'Toutes les séances')}${tile('#/perso', 'user', 'Ma séance perso', 'Tes propres séances')}${tile('#/progres', 'chart', 'Progrès', 'Charges et séries')}${tile('#/poids', 'scale', 'Poids', w ? fmtNum(w.kg) + ' kg · ' + short(w.date) : 'Ajouter une pesée')}${tile('#/musique', 'music', 'Musique', 'Spotify')}${tile('#/messages', 'chat', 'Messages', unread ? `${unread} non lu${unread > 1 ? 's' : ''}` : 'Écrire à Alban', unread || '')}${tile('#/membres', 'users', 'Membres', 'Suivre des personnes')}${isAdmin ? tile('#/admin', 'pen', 'Gérer', pend ? pend + ' séance' + (pend > 1 ? 's' : '') + ' à valider' : 'Séances et inscrits', pend || '') : tile('#/proposer', 'pen', 'Proposer', 'Ta séance au calendrier')}</div>
+  <div class="qa">${tile('#/calendrier', 'cal', 'Calendrier', 'Toutes les séances')}${tile('#/perso', 'user', 'Ma séance perso', 'Tes propres séances')}${tile('#/progres', 'chart', 'Progrès', 'Charges et séries')}${tile('#/poids', 'scale', 'Poids', w ? fmtNum(w.kg) + ' kg · ' + short(w.date) : 'Ajouter une pesée')}${tile('#/musique', 'music', 'Musique', 'Spotify')}${tile('#/assistance', 'chat', 'Assistance', isAdmin ? (unread ? `${unread} ticket${unread > 1 ? 's' : ''} à traiter` : 'Tickets des membres') : (unread ? `${unread} réponse${unread > 1 ? 's' : ''}` : 'Un souci ? Ouvre un ticket'), unread || '')}${tile('#/membres', 'users', 'Membres', 'Suivre des personnes')}${isAdmin ? tile('#/admin', 'pen', 'Gérer', pend ? pend + ' séance' + (pend > 1 ? 's' : '') + ' à valider' : 'Séances et inscrits', pend || '') : tile('#/proposer', 'pen', 'Proposer', 'Ta séance au calendrier')}</div>
   <div class="wg-ad" data-slot="accueil"></div>`;
   try { window.wcLoginMount && wcLoginMount(document.getElementById('wcdl')); } catch (e) {}   // Connexion quotidienne (connexion.js)
 }
@@ -1751,7 +1752,8 @@ async function usersPage() {
       refs.push(db.collection('users').doc(u.uid)); refs.push(db.collection('astHistory').doc(u.uid));
       (await db.collection('logs').where('uid', '==', u.uid).get()).docs.forEach(d => refs.push(d.ref));
       try { (await db.collection('devices').where('uid', '==', u.uid).get()).docs.forEach(d => refs.push(d.ref)); } catch (e) {}
-      (await db.collection('messages').where('uid', '==', u.uid).get()).docs.forEach(d => refs.push(d.ref));
+      for (const c of ['tickets', 'ticketMsgs', 'ticketQuota']) { try { (await db.collection(c).where('uid', '==', u.uid).get()).docs.forEach(d => refs.push(d.ref)); } catch (e) {} }
+      refs.push(db.collection('ticketBans').doc(u.uid));
     }
     for (let i = 0; i < refs.length; i += 450) { const b = db.batch(); refs.slice(i, i + 450).forEach(r => b.delete(r)); await b.commit(); }
   };
@@ -1772,11 +1774,11 @@ async function usersPage() {
         <div style="flex:1;min-width:0"><b>${esc(u.name)}</b>${isAdm(u) ? ' <span class="tag">Admin</span>' : ''}${me ? ' <span class="mute">(toi)</span>' : ''}${u.blocked ? ' <span class="err">Bloqué</span>' : ''}<br>
         <span class="mute" style="overflow-wrap:anywhere">${esc(u.email)}</span><br>
         <span class="mute">Vu ${u.seen ? dayLabel(u.seen).toLowerCase() + ' à ' + when(u.seen) : 'jamais'} · ${st.seances} séance${st.seances > 1 ? 's' : ''} · ${st.ex} exercice${st.ex > 1 ? 's' : ''}</span></div></div>
-        ${me || isAdm(u) ? '' : `<p class="row" style="margin:10px 0 0"><a class="btn alt" href="#/messages/${esc(u.uid)}">Message</a><button class="alt" data-bl="${esc(u.uid)}">${u.blocked ? 'Débloquer' : 'Bloquer'}</button><button class="del" data-rm="${esc(u.uid)}">Supprimer</button></p>`}</div>`;
+        ${me || isAdm(u) ? '' : `<p class="row" style="margin:10px 0 0"><button class="alt" data-bl="${esc(u.uid)}">${u.blocked ? 'Débloquer' : 'Bloquer'}</button><button class="del" data-rm="${esc(u.uid)}">Supprimer</button></p>`}</div>`;
     }).join('') : '<p class="mute">Aucun résultat.</p>';
     const by = id => list.find(u => u.uid === id);
     $('#ul').querySelectorAll('[data-bl]').forEach(b => b.onclick = () => { const u = by(b.dataset.bl); if (!u.blocked && !confirm('Bloquer ' + u.name + ' ? Son accès est coupé immédiatement.')) return; run(() => db.collection('users').doc(u.uid).update(u.blocked ? {blocked: firebase.firestore.FieldValue.delete()} : {blocked: true, blockedAt: Date.now()})); });
-    $('#ul').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const u = by(b.dataset.rm); if (confirm('Supprimer ' + u.name + ' et toutes ses données (suivi, messages) ?\nSi son compte existe encore dans Firebase Authentication, il réapparaîtra à sa prochaine connexion : préfère « Bloquer ».')) run(() => purge([u])); });
+    $('#ul').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const u = by(b.dataset.rm); if (confirm('Supprimer ' + u.name + ' et toutes ses données (suivi, tickets) ?\nSi son compte existe encore dans Firebase Authentication, il réapparaîtra à sa prochaine connexion : préfère « Bloquer ».')) run(() => purge([u])); });
     if ($('#ubulk')) $('#ubulk').onclick = () => { if (confirm('Supprimer définitivement ' + bulk.length + ' comptes inactifs et leurs données ?')) run(() => purge(bulk)); };
   };
   $('#q').oninput = draw; draw();
@@ -1786,27 +1788,6 @@ function notifAsk(before) {
   if (!('Notification' in window) || Notification.permission !== 'default') return;
   const b = document.createElement('button'); b.className = 'link'; b.textContent = 'Activer les notifications';
   b.onclick = () => Notification.requestPermission().then(() => b.remove()); before.before(b);
-}
-
-function broadcastModal(users) {
-  const el = document.createElement('div'); el.className = 'modal';
-  el.innerHTML = `<div class="sheet" role="dialog" aria-label="Message à tous"><h2 style="margin-top:0">Message à tous (${users.length})</h2><p class="mute">Chaque inscrit le reçoit dans sa conversation.</p><textarea id="bt" rows="4" maxlength="1000" placeholder="Ton message…"></textarea><p class="row" style="margin-top:14px"><button class="alt" id="bx">Annuler</button><button id="bs">Envoyer à tous</button></p></div>`;
-  document.body.appendChild(el);
-  const q = s => el.querySelector(s), close = () => el.remove();
-  q('#bx').onclick = close; el.onclick = e => { if (e.target === el) close(); };
-  q('#bs').onclick = async () => {
-    const text = q('#bt').value.trim(); if (!text || !users.length) return;
-    if (!confirm('Envoyer ce message à ' + users.length + ' personne(s) ?')) return;
-    q('#bs').disabled = true;
-    try {
-      for (let i = 0; i < users.length; i += 450) {
-        const b = db.batch();
-        users.slice(i, i + 450).forEach(u => b.set(db.collection('messages').doc(), {uid: u.uid, name: (u.name || 'Utilisateur').slice(0, 100), from: 'admin', text, createdAt: Date.now(), readByAdmin: true, readByUser: false}));
-        await b.commit();
-      }
-      close();
-    } catch (e) { q('#bs').disabled = false; alert(e.message); }
-  };
 }
 
 async function activityPage(focus) {
@@ -1824,89 +1805,13 @@ async function activityPage(focus) {
       <div class="stats"><div class="stat"><b>${act}/${rows.length}</b><span>Personnes actives</span></div><div class="stat"><b>${totS}</b><span>Séances suivies</span></div><div class="stat"><b>${totE}</b><span>Exercices cochés</span></div></div>
       <p class="mute">${planned} séance${planned > 1 ? 's' : ''} prévue${planned > 1 ? 's' : ''} sur la période. Touche une personne pour voir le détail.</p>
       ${rows.length ? rows.map(r => { const pct = planned ? Math.min(100, Math.round(r.items.length / planned * 100)) : 0; return `<details class="card act" ${r.p.uid === focus ? 'open' : ''}><summary><div class="av">${esc((r.p.name || '?').trim()[0] || '?').toUpperCase()}</div><div style="flex:1;min-width:0"><b>${esc(r.p.name)}</b>${r.p.blocked ? ' <span class="err">Bloqué</span>' : ''}<br><span class="mute">${r.items.length}/${planned} séances · ${r.ex} exercices · ${r.last ? esc(dayLabel(r.last)) : 'aucune activité'}</span><div class="bar"><i style="width:${pct}%"></i></div></div></summary>
-        ${r.items.length ? r.items.map(x => `<div class="it"><a href="#/seance/${esc(x.s.id)}" style="color:inherit"><b>${esc(x.s.title)}</b></a> <span class="mute">${esc(fmt(x.s.date))} · ${x.n}/${x.s.exercises.length}</span><br>${x.s.exercises.map((e, i) => x.l.done && x.l.done[i] ? '✓ ' + esc(e.name) + (x.l.w && x.l.w[i] ? ' — ' + esc(x.l.w[i]) : '') : '').filter(Boolean).join('<br>')}${x.l.note ? `<br><i>« ${esc(x.l.note)} »</i>` : ''}</div>`).join('') : '<p class="mute" style="margin:12px 0 0">Rien de coché sur cette période.</p>'}
-        <p style="margin:12px 0 0"><a class="btn alt" href="#/messages/${esc(r.p.uid)}">Message</a></p></details>`; }).join('') : '<p class="mute">Aucun inscrit.</p>'}`;
+        ${r.items.length ? r.items.map(x => `<div class="it"><a href="#/seance/${esc(x.s.id)}" style="color:inherit"><b>${esc(x.s.title)}</b></a> <span class="mute">${esc(fmt(x.s.date))} · ${x.n}/${x.s.exercises.length}</span><br>${x.s.exercises.map((e, i) => x.l.done && x.l.done[i] ? '✓ ' + esc(e.name) + (x.l.w && x.l.w[i] ? ' — ' + esc(x.l.w[i]) : '') : '').filter(Boolean).join('<br>')}${x.l.note ? `<br><i>« ${esc(x.l.note)} »</i>` : ''}</div>`).join('') : '<p class="mute" style="margin:12px 0 0">Rien de coché sur cette période.</p>'}</details>`; }).join('') : '<p class="mute">Aucun inscrit.</p>'}`;
     app.querySelectorAll('[data-p]').forEach(a => a.onclick = e => { e.preventDefault(); days = +a.dataset.p; draw(); });
   };
   draw();
 }
 
-async function messagesPage(uid) {
-  if (!isAdmin) return thread(user.uid, nm(user));
-  if (uid) return thread(uid);
-  app.innerHTML = `<h1>Messages</h1><p class="row"><button id="newm" class="alt">+ Nouveau message</button><button id="bcast" class="alt">Message à tous</button></p><div id="usrs" hidden></div><input id="mq" type="search" placeholder="Rechercher une conversation" aria-label="Rechercher"><div id="inbox" style="margin-top:8px"></div>`;
-  notifAsk($('#mq'));
-  const us = (await db.collection('users').get().catch(() => ({docs: []}))).docs.map(d => ({uid: d.id, ...d.data()})).filter(u => u.uid !== user.uid);
-  $('#usrs').innerHTML = us.length ? us.map(u => `<a class="card item" href="#/messages/${esc(u.uid)}"><b>${esc(u.name)}</b><span class="mute">${esc(u.email)}</span></a>`).join('') : '<p class="mute">Personne ne s’est encore connecté.</p>';
-  $('#newm').onclick = () => { $('#usrs').hidden = !$('#usrs').hidden; };
-  $('#bcast').onclick = () => broadcastModal(us.filter(u => !u.blocked));
-  let ms = [];
-  const draw = () => {
-    if (!$('#inbox')) return;
-    const q = $('#mq').value.trim().toLowerCase(), g = {};
-    ms.forEach(m => {
-      const c = g[m.uid] || (g[m.uid] = {uid: m.uid, name: m.name, last: m, unread: 0});
-      if (m.createdAt >= c.last.createdAt) c.last = m;
-      if (m.from === 'user') { c.name = m.name; if (!m.readByAdmin) c.unread++; }
-    });
-    const list = Object.values(g).filter(c => !q || (c.name + ' ' + c.last.text).toLowerCase().includes(q)).sort((a, b) => (b.unread > 0) - (a.unread > 0) || b.last.createdAt - a.last.createdAt);
-    $('#inbox').innerHTML = list.length ? list.map(c => `<a class="card item" ${c.unread ? 'style="border-color:var(--acc)"' : ''} href="#/messages/${esc(c.uid)}"><span><b>${esc(c.name)}</b>${c.unread ? `<span class="bd" style="position:static">${c.unread}</span>` : ''}<br><span class="mute">${esc((c.last.from === 'admin' ? 'Toi : ' : '') + c.last.text.slice(0, 80))}</span></span><span class="mute">${whenShort(c.last.createdAt)}</span></a>`).join('') : '<p class="mute">Aucune conversation.</p>';
-  };
-  $('#mq').oninput = draw;
-  pageUnsub = db.collection('messages').onSnapshot(sn => { ms = sn.docs.map(d => d.data()); draw(); }, e => { if ($('#inbox')) $('#inbox').textContent = 'Erreur : ' + e.message; });
-}
-
-async function thread(uid, nameHint) {
-  const mine = isAdmin ? 'admin' : 'user', other = isAdmin ? 'user' : 'admin', flag = isAdmin ? 'readByAdmin' : 'readByUser';
-  let name = nameHint;
-  if (isAdmin && !name) { const d = await db.collection('users').doc(uid).get().catch(() => null); name = d && d.exists ? d.data().name : null; }
-  app.innerHTML = `${isAdmin ? `<p style="display:flex;gap:4px;flex-wrap:wrap"><a class="link" href="#/messages">← Tous les messages</a><a class="link" href="#/activite/${esc(uid)}">Voir l’activité</a></p>` : ''}<h1 id="tt">${isAdmin ? esc(name || 'Conversation') : 'Messages'}</h1>
-  ${isAdmin ? '<p><button class="link" id="delc" hidden>Supprimer la conversation</button></p>' : '<p class="mute">Écris à Alban, sa réponse apparaîtra ici en direct.</p>'}
-  <div id="thr"></div>
-  <div class="chips" id="qk"></div>
-  <div class="comp"><select id="att" aria-label="Joindre une séance" style="flex:none;width:68px;padding:12px 8px"><option value="">Joindre</option></select><textarea id="msg" rows="1" maxlength="1000" placeholder="Écrire un message…" aria-label="Message"></textarea><button id="send">Envoyer</button></div>`;
-  let ms = [], first = true;
-  const draw = () => {
-    const box = $('#thr'); if (!box) return;
-    const nearBottom = innerHeight + scrollY >= document.body.scrollHeight - 160;
-    let last = '';
-    box.innerHTML = ms.length ? ms.map(m => {
-      const k = dayKey(m.createdAt), sep = k !== last ? `<div class="day">${dayLabel(m.createdAt)}</div>` : ''; last = k;
-      const me = m.from === mine, seen = me && (isAdmin ? m.readByUser : m.readByAdmin);
-      return `${sep}<div class="bub ${me ? 'me' : 'ot'}">${linkify(m.text)}<small>${when(m.createdAt)}${seen ? ' · Vu' : ''}${me || isAdmin ? ` · <button class="x" data-del="${m.id}">Supprimer</button>` : ''}</small></div>`;
-    }).join('') : '<p class="mute">Aucun message pour l’instant.</p>';
-    box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('Supprimer ce message ?')) db.collection('messages').doc(b.dataset.del).delete().catch(e => alert(e.message)); });
-    if ($('#delc')) $('#delc').hidden = !ms.length;
-    if (nearBottom || first) window.scrollTo(0, document.body.scrollHeight);
-  };
-  pageUnsub = db.collection('messages').where('uid', '==', uid).onSnapshot(sn => {
-    ms = sn.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => a.createdAt - b.createdAt);
-    if (isAdmin && !name) { const u = ms.find(m => m.from === 'user'); if (u && $('#tt')) { name = u.name; $('#tt').textContent = name; } }
-    ms.filter(m => m.from === other && !m[flag]).forEach(m => db.collection('messages').doc(m.id).update({[flag]: true}).catch(() => {}));
-    draw(); first = false;
-  }, e => { if ($('#thr')) $('#thr').textContent = 'Erreur : ' + e.message; });
-  const send = async () => {
-    const ta = $('#msg'), text = ta.value.trim(); if (!text) return;
-    ta.value = ''; ta.style.height = 'auto';
-    try { await db.collection('messages').add({uid, name: name || (isAdmin ? 'Utilisateur' : nm(user)), from: mine, text, createdAt: Date.now(), readByAdmin: isAdmin, readByUser: !isAdmin}); }
-    catch (e) { ta.value = text; alert(e.message); }
-  };
-  $('#send').onclick = send;
-  notifAsk($('#thr'));
-  if (!isAdmin) {
-    $('#qk').innerHTML = ['Séance terminée', 'J’ai une question sur un exercice', 'Je ne peux pas venir aujourd’hui'].map(t => `<button class="alt" data-q="${esc(t)}">${esc(t)}</button>`).join('');
-    $('#qk').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const ta = $('#msg'); ta.value = b.dataset.q; ta.focus(); });
-  }
-  all().then(l => { $('#att').insertAdjacentHTML('beforeend', l.slice(0, 40).map(x => `<option value="${esc(x.id)}">${esc(x.title)} — ${esc(short(x.date))}</option>`).join('')); }).catch(() => {});
-  $('#att').onchange = e => { if (!e.target.value) return; const ta = $('#msg'); ta.value = (ta.value ? ta.value + '\n' : '') + location.origin + location.pathname + '#/seance/' + e.target.value; e.target.value = ''; ta.focus(); };
-  $('#msg').oninput = e => { e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 140) + 'px'; };
-  $('#msg').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && matchMedia('(hover:hover)').matches) { e.preventDefault(); send(); } };
-  if ($('#delc')) $('#delc').onclick = async () => {
-    if (!confirm('Supprimer toute la conversation ?')) return;
-    const b = db.batch(); ms.forEach(m => b.delete(db.collection('messages').doc(m.id)));
-    await b.commit(); location.hash = '#/messages';
-  };
-}
+async function messagesPage() { location.hash = '#/assistance'; }   // l'ancienne messagerie est remplacée par l'assistance (assistance.js)
 
 const addDays = (k, n) => { const d = new Date(k + 'T12:00'); d.setDate(d.getDate() + n); return iso(d); };
 const LIM = {name: 80, sets: 10, reps: 20, load: 30, rest: 20, notes: 200, video: 300};
@@ -3488,6 +3393,7 @@ const WGShare = (() => {
 <script src="social.js"></script>
 <script src="boutique.js"></script>
 <script src="nouveautes.js"></script>
+<script src="assistance.js"></script>
 <script src="connexion.js"></script>
 <script src="classe.js"></script>
 <script src="live.js"></script>
@@ -3681,7 +3587,7 @@ function privacyHtml() {
     ['qui', 'Qui est responsable de tes données ?', `<p>Le responsable du traitement est <b>${ph(CFG.owner)}</b>, éditeur de WeakGym.<br>Contact : ${mail}</p>`],
     ['donnees', 'Quelles données collectons-nous ?', `<ul>
       <li><b>Compte</b> : nom ou prénom, adresse e-mail, photo (si tu te connectes avec Google), identifiant de compte. Si tu choisis un mot de passe, il est géré par Firebase Authentication et nous n’y avons pas accès en clair.</li>
-      <li><b>Profil et vie sociale</b> : statut, photo, abonnements et abonnés, publications, commentaires, mentions « j’aime », messages envoyés à l’équipe, signalements.</li>
+      <li><b>Profil et vie sociale</b> : statut, photo, abonnements et abonnés, publications, commentaires, mentions « j’aime », tickets d’assistance envoyés à l’équipe, signalements.</li>
       <li><b>Entraînement</b> : séances créées, exercices cochés, charges, répétitions, notes, historique, poids corporel que tu saisis.</li>
       <li><b>Classé</b> : ton rating, ton rang, le nombre de séances comptées, <b>l’historique quotidien de ton rating et de ta position mondiale</b> (le graphique d’évolution), et ton choix d’afficher ou non ton badge.</li>
       <li><b>Boutique</b> : solde de WeakCoin (monnaie virtuelle de l’appli), gains, achats et articles possédés. Aucun paiement en argent réel n’est géré par WeakGym.</li>
