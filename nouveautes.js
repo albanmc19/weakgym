@@ -19,6 +19,16 @@
 
 const UPDATES = [
   {
+    date: '2026-12-06',
+    title: 'Poids : saisie manuelle uniquement',
+    items: [
+      ['Poids', 'L’import Basic-Fit a été retiré : tu entres maintenant ton poids à la main, simplement.'],
+      ['Quêtes', 'Correction de certaines quêtes du jour dont les WeakCoins ne pouvaient plus être récupérés.'],
+      ['Connexion', 'Tu restes connecté plus longtemps : la session est mieux conservée quand « Rester connecté » est activé.'],
+      ['Assistant', 'Le bouton de l’assistant est maintenant bien centré.']
+    ]
+  },
+  {
     date: '2026-12-03',
     title: 'Pop-up des nouveautés',
     items: [
@@ -118,6 +128,16 @@ css.textContent = `
 @keyframes wgn-o{to{opacity:0}}
 @keyframes wgn-in{from{opacity:0;transform:translateY(24px) scale(.96)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){#wgn,.wgn-c{animation:none!important}}
+`;
+css.textContent += `
+.nw-card{border-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
+.nw-card .kicker{display:block;font:800 12px var(--hf);letter-spacing:.06em;text-transform:uppercase;color:var(--acc)}
+.nw-t{font:800 22px/1.15 var(--hf);margin:6px 0 10px}
+.nw-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.nw-l li{display:flex;flex-direction:column;align-items:flex-start;gap:5px;line-height:1.4;font-size:15px}
+.nw-tag{padding:2px 9px;border-radius:99px;background:var(--acc);color:var(--acc-ink);font:800 11px var(--hf);letter-spacing:.04em;text-transform:uppercase}
+.nw-old summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.nw-old[open] summary{margin-bottom:8px}
 `;
 document.head.appendChild(css);
 
