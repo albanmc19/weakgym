@@ -354,8 +354,8 @@ button.pill{cursor:pointer;background:color-mix(in srgb,var(--acc) 14%,transpare
 .pex{margin:6px 0 14px;padding-left:22px}.pex li{margin:8px 0}details.pj{padding:14px}details.pj summary{min-height:44px}
 @media(max-width:600px){
  .dk{display:none}.mb{display:inline}nav a{font-size:10.5px;padding:8px 0}
- header #fab{position:static;margin-left:auto;width:42px;height:42px;min-height:42px;padding:0;font-size:0;border-radius:99px;box-shadow:none;display:grid;place-items:center;flex:none}
- header #fab:before{content:"";width:22px;height:22px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z'/%3E%3C/svg%3E") center/contain no-repeat}
+ header #fab{position:static;margin-left:auto;width:42px;height:42px;min-height:42px;padding:0;font-size:0;line-height:0;gap:0;border-radius:99px;box-shadow:none;display:flex;align-items:center;justify-content:center;flex:none}
+ header #fab:before{content:"";display:block;flex:none;width:22px;height:22px;margin:0;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z'/%3E%3C/svg%3E") center/contain no-repeat}
  #who{display:none}header #me{margin-left:0}
 }
 .ac{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.ac button{padding:7px 12px;font-size:14px}
@@ -547,7 +547,7 @@ const applyPersistence = async () => {
 const bye = () => { try { localStorage.removeItem('wg_in'); } catch (e) {} };   // déconnexion volontaire : on efface le témoin
 let lastGuard = 0;
 document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState !== 'visible' || !auth.currentUser || Date.now() - lastGuard < 6e5) return;
+  if (document.visibilityState !== 'visible' || !auth.currentUser || Date.now() - lastGuard < 6e4) return;
   lastGuard = Date.now();
   try { await auth.currentUser.getIdToken(); } catch (e) { return; }          // renouvelle le jeton ; une coupure réseau ne déconnecte pas
   try { const d = await db.collection('users').doc(auth.currentUser.uid).get(); if (d.exists && d.data().blocked === true) auth.signOut(); } catch (e) {}   // un compte suspendu est déconnecté
@@ -575,7 +575,7 @@ function setWho() { $('#who').textContent = user ? nm(user).split(' ')[0] + (isA
 auth.onAuthStateChanged(async u => {
   pending = null; user = null; isAdmin = false; myProf = {};
   // si on était connecté et qu'on ne l'est plus sans l'avoir demandé, on le dit (au lieu d'un retour silencieux à l'accueil)
-  try { if (u) localStorage.setItem('wg_in', '1'); else { if (localStorage.getItem('wg_in') === '1' && !flash) flash = 'Ta session a expiré : reconnecte-toi.'; localStorage.removeItem('wg_in'); } } catch (e) {}
+  try { if (u) { localStorage.setItem('wg_in', '1'); if (keepPref() && !window.__wgPersist) { window.__wgPersist = 1; auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {}); } } else { if (localStorage.getItem('wg_in') === '1' && !flash) flash = 'Ta session a expiré : reconnecte-toi.'; localStorage.removeItem('wg_in'); } } catch (e) {}
   if (u) {
     if (!u.emailVerified) pending = u;
     else {
@@ -944,7 +944,7 @@ async function musicPage() {
 async function plusPage() {
   const row = (h, t, sub) => `<a class="card item" href="${h}"><span><b>${t}</b><br><span class="mute">${sub}</span></span><span class="mute">›</span></a>`;
   app.innerHTML = `<h1>${esc(nm(user))}</h1><p class="mute">${esc(user.email)}${isAdmin ? ' · administrateur' : ''}</p>
-  ${row('#/profil', 'Mon profil', 'Photo, abonnés, statut')}${row('#/poids', 'Mon poids', 'Suivi et import Basic-Fit')}${row('#/membres', 'Membres', 'Trouver et suivre des personnes')}${row('#/musique', 'Musique', 'Spotify, playlists, lecture')}${row('#/parrainage', 'Parrainage', 'Invite tes amis à rejoindre WeakGym')}${isAdmin ? '' : row('#/proposer', 'Proposer une séance', 'Elle rejoint le calendrier si elle est acceptée')}<h2>Confidentialité</h2>${row('#/confidentialite', 'Politique de confidentialité', 'Tes données, tes droits')}${row('#/cookies', 'Paramètres des cookies', 'Publicité et stockage')}
+  ${row('#/profil', 'Mon profil', 'Photo, abonnés, statut')}${row('#/poids', 'Mon poids', 'Suivi de ton poids')}${row('#/nouveautes', 'Nouveautés', window.wgNews ? 'Dernière mise à jour · ' + wgNews.label : 'Les changements de l’appli')}${row('#/membres', 'Membres', 'Trouver et suivre des personnes')}${row('#/musique', 'Musique', 'Spotify, playlists, lecture')}${row('#/parrainage', 'Parrainage', 'Invite tes amis à rejoindre WeakGym')}${isAdmin ? '' : row('#/proposer', 'Proposer une séance', 'Elle rejoint le calendrier si elle est acceptée')}<h2>Confidentialité</h2>${row('#/confidentialite', 'Politique de confidentialité', 'Tes données, tes droits')}${row('#/cookies', 'Paramètres des cookies', 'Publicité et stockage')}
   ${isAdmin ? '<h2>Administration</h2>' + row('#/activite', 'Activité', 'Ce que font les inscrits') + row('#/propositions', 'Séances proposées', 'Relire et valider celles des membres') + row('#/admin', 'Gérer les séances', 'Créer, modifier, copier') + row('#/inscrits', 'Inscrits', 'Bloquer, supprimer, écrire') : ''}
   ${prefsHtml()}<div id="wcsoc"></div><h2>Compte</h2><button id="lo" class="alt" style="width:100%">Se déconnecter</button>`;
   $('#lo').onclick = () => { bye(); stopRest(); auth.signOut(); };
@@ -1297,6 +1297,7 @@ async function route() {
     if (page === 'poids') return await weightPage();
     if (page === 'progres') return await progressPage();
     if (page === 'boutique') return await boutiquePage();
+    if (page === 'nouveautes' && window.nouveautesPage) return nouveautesPage();
     if (page === 'exercices') return await exercisesPage(id, extra);
     if (page === 'messages') return await messagesPage(id);
     if (page === 'seances') return await listSessions();
@@ -2340,21 +2341,7 @@ async function profilePage(uid) {
   };
 }
 
-// ----- Poids (+ import Basic-Fit) -----
-function parseWeights(txt) {
-  const out = [];
-  txt.split(/\r?\n/).forEach(line => {
-    let date = null, rest = line;
-    let m = /(\d{4})-(\d{2})-(\d{2})/.exec(line);
-    if (m) { date = m[0]; rest = line.replace(m[0], ' '); }
-    else if ((m = /(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/.exec(line))) { date = `${m[3]}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`; rest = line.replace(m[0], ' '); }
-    if (!date) return;
-    const n = /(\d{2,3}(?:[.,]\d{1,2})?)/.exec(rest); if (!n) return;
-    const kg = parseFloat(n[1].replace(',', '.'));
-    if (kg >= 20 && kg <= 300 && !isNaN(new Date(date + 'T12:00'))) out.push({date, kg});
-  });
-  return out;
-}
+// ----- Poids (saisie manuelle) -----
 async function weightPage() {
   const col = db.collection('weights');
   let rows = [];
@@ -2365,37 +2352,22 @@ async function weightPage() {
       <div class="card">${lineChart(rows.map(r => ({date: r.date, num: r.kg})), true)}</div>
       <p class="row"><button class="alt" id="wsh">Partager mon évolution</button>${WGShare.getTarget() ? '<button class="alt" id="wgs">Partager mon objectif</button>' : ''}</p>
       <div class="card"><label for="wtg" style="margin-top:0">Objectif de poids (kg)</label><div class="row nowrap"><input id="wtg" inputmode="decimal" placeholder="ex. 75" value="${WGShare.getTarget() ? fmtNum(WGShare.getTarget()) : ''}"><button class="alt" id="wtgs" style="flex:none">${WGShare.getTarget() ? 'Modifier' : 'Définir'}</button></div></div>
-      <h2>Historique</h2><div class="card">${[...rows].reverse().slice(0, 30).map(r => `<div class="wrow"><span><b>${fmtNum(r.kg)} kg</b><br><span class="mute">${esc(fmt(r.date))}${r.src === 'basicfit' ? ' · Basic-Fit' : ''}</span></span><button class="x" data-d="${esc(r.id)}">Supprimer</button></div>`).join('')}</div>` : '<p class="mute">Ajoute ta première pesée pour voir la courbe.</p>';
+      <h2>Historique</h2><div class="card">${[...rows].reverse().slice(0, 30).map(r => `<div class="wrow"><span><b>${fmtNum(r.kg)} kg</b><br><span class="mute">${esc(fmt(r.date))}</span></span><button class="x" data-d="${esc(r.id)}">Supprimer</button></div>`).join('')}</div>` : '<p class="mute">Ajoute ta première pesée pour voir la courbe.</p>';
     if ($('#wsh')) { $('#wsh').onclick = () => WGShare.weight(rows); if ($('#wgs')) $('#wgs').onclick = () => WGShare.weightGoal(rows);
       $('#wtgs').onclick = () => { const v = parseFloat($('#wtg').value.replace(',', '.')); if ($('#wtg').value.trim() === '') { WGShare.setTarget(null); draw(); return; } if (!(v >= 20 && v <= 300)) { $('#wtg').focus(); return; } WGShare.setTarget(Math.round(v * 10) / 10); draw(); }; }
     $('#wbody').querySelectorAll('[data-d]').forEach(b => b.onclick = async () => { if (!confirm('Supprimer cette pesée ?')) return; await col.doc(b.dataset.d).delete(); await load(); draw(); });
   };
   app.innerHTML = `<h1>Mon poids</h1><p class="mute">Visible par toi uniquement.</p>
     <div class="card"><div class="row"><div><label for="wd">Date</label><input id="wd" type="date" value="${today()}" max="${today()}"></div><div><label for="wk">Poids (kg)</label><input id="wk" inputmode="decimal" placeholder="ex. 78,5"></div></div>
-    <label for="ws">Source</label><select id="ws"><option value="manual">Saisie manuelle</option><option value="basicfit">Basic-Fit</option></select>
     <p id="wer" class="err" hidden></p><p style="margin:14px 0 0"><button id="wsv" style="width:100%">Enregistrer la pesée</button></p></div>
-    <div id="wbody"><p class="mute">Chargement…</p></div>
-    <div class="card bfc"><b>Basic-Fit</b><p class="mute" style="margin:6px 0 12px">Basic-Fit ne propose pas de connexion directe avec d’autres applis. Ouvre ton appli Basic-Fit, copie tes pesées (une par ligne, ex. <i>12/10/2025 80,4</i>) et colle-les ici : elles seront importées et marquées « Basic-Fit ».</p>
-    <textarea id="bfi" rows="4" placeholder="12/10/2025 80,4&#10;2025-10-19 80,1"></textarea>
-    <p id="bfm" class="tag" hidden></p><p class="row" style="margin:12px 0 0"><button id="bfg">Importer</button><a class="btn alt" href="https://www.basic-fit.com/fr-fr/" target="_blank" rel="noopener noreferrer">Ouvrir Basic-Fit</a></p></div>`;
+    <div id="wbody"><p class="mute">Chargement…</p></div>`;
   $('#wsv').onclick = async () => {
     const er = $('#wer'), d = $('#wd').value, kg = parseFloat($('#wk').value.replace(',', '.'));
     er.hidden = true;
     if (!d || !(kg >= 20 && kg <= 300)) { er.textContent = 'Entre une date et un poids entre 20 et 300 kg.'; er.hidden = false; return; }
     const b = $('#wsv'); b.disabled = true;
-    try { await col.doc(user.uid + '_' + d).set({uid: user.uid, date: d, kg: Math.round(kg * 10) / 10, src: $('#ws').value, at: Date.now()}); $('#wk').value = ''; try { window.wcWeight && wcWeight(d); } catch (e) {} await load(); draw(); }
+    try { await col.doc(user.uid + '_' + d).set({uid: user.uid, date: d, kg: Math.round(kg * 10) / 10, src: 'manual', at: Date.now()}); $('#wk').value = ''; try { window.wcWeight && wcWeight(d); } catch (e) {} await load(); draw(); }
     catch (e) { er.textContent = 'Erreur : ' + e.message; er.hidden = false; }
-    b.disabled = false;
-  };
-  $('#bfg').onclick = async () => {
-    const m = $('#bfm'), list = parseWeights($('#bfi').value);
-    m.hidden = false; m.className = list.length ? 'tag' : 'err';
-    if (!list.length) { m.textContent = 'Aucune pesée reconnue. Format : date puis poids, une par ligne.'; return; }
-    const b = $('#bfg'); b.disabled = true;
-    try {
-      const bt = db.batch(); list.slice(0, 400).forEach(r => bt.set(col.doc(user.uid + '_' + r.date), {uid: user.uid, date: r.date, kg: Math.round(r.kg * 10) / 10, src: 'basicfit', at: Date.now()}));
-      await bt.commit(); m.textContent = list.length + ' pesée(s) importée(s).'; $('#bfi').value = ''; await load(); draw();
-    } catch (e) { m.className = 'err'; m.textContent = 'Erreur : ' + e.message; }
     b.disabled = false;
   };
   await load(); draw();
@@ -3515,6 +3487,7 @@ const WGShare = (() => {
 <script src="notifs.js"></script>
 <script src="social.js"></script>
 <script src="boutique.js"></script>
+<script src="nouveautes.js"></script>
 <script src="connexion.js"></script>
 <script src="classe.js"></script>
 <script src="live.js"></script>
