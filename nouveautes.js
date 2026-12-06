@@ -20,6 +20,14 @@
 const UPDATES = [
   {
     date: '2026-12-06',
+    title: 'Page Nouveautés plus claire',
+    items: [
+      ['Nouveautés', 'La page est refaite : la dernière mise à jour en grand, puis l’historique classé par mois.'],
+      ['Nouveautés', 'Tu peux filtrer par catégorie (Classé, Boutique, Poids…) et tout déplier d’un geste.']
+    ]
+  },
+  {
+    date: '2026-12-06',
     title: 'Poids : saisie manuelle uniquement',
     items: [
       ['Poids', 'L’import Basic-Fit a été retiré : tu entres maintenant ton poids à la main, simplement.'],
@@ -86,17 +94,59 @@ const UPDATES = [
 const fmt = d => new Date(d + 'T12:00:00').toLocaleDateString((window.WG && WG.loc) || 'fr-FR', {day: 'numeric', month: 'long', year: 'numeric'});
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 
-const block = (u, open) => `<${open ? 'div class="card nw-card"' : 'details class="card nw-old"'}>
-  ${open ? '' : `<summary><b>${esc(u.title)}</b> <span class="mute">· ${esc(fmt(u.date))}</span></summary>`}
-  ${open ? `<span class="kicker">Dernière mise à jour · ${esc(fmt(u.date))}</span><h2 class="nw-t">${esc(u.title)}</h2>` : ''}
-  <ul class="nw-l">${u.items.map(([t, x]) => `<li><span class="nw-tag">${esc(t)}</span><span>${esc(x)}</span></li>`).join('')}</ul>
-</${open ? 'div' : 'details'}>`;
+const TAGC = {'Classé': '#e8a317', 'Quêtes': '#2fb67c', 'Boutique': '#8b5cf6', 'Poids': '#3b82f6', 'Notifications': '#ef4444', 'Musique': '#1db954', 'Badge': '#f59e0b', 'Accueil': '#06b6d4', 'Compte': '#64748b', 'Séances': '#ec4899', 'Annonces': '#f97316', 'Nouveautés': '#6366f1', 'Connexion': '#14b8a6', 'Assistant': '#a855f7'};
+const tcol = t => TAGC[t] || 'var(--acc)';
+const ymdNow = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const rel = d => {
+  const n = Math.round((Date.parse(ymdNow()) - Date.parse(d)) / 864e5);
+  return n <= 0 ? 'Aujourd’hui' : n === 1 ? 'Hier' : n < 31 ? 'Il y a ' + n + ' jours' : '';
+};
+const monthOf = d => { const s = new Date(d + 'T12:00:00').toLocaleDateString((window.WG && WG.loc) || 'fr-FR', {month: 'long', year: 'numeric'}); return s.charAt(0).toUpperCase() + s.slice(1); };
+const tagsOf = u => [...new Set(u.items.map(i => i[0]))];
+const chip = t => `<span class="nw-tag" style="--tc:${tcol(t)}">${esc(t)}</span>`;
+const lis = u => u.items.map(([t, x]) => `<li data-tag="${esc(t)}">${chip(t)}<span class="nw-x">${esc(x)}</span></li>`).join('');
+
+const block = (u, hero) => hero
+  ? `<article class="card nw-card nw-b" data-tags="${esc(tagsOf(u).join('|'))}">
+      <div class="nw-top"><span class="nw-new">Dernière mise à jour</span><span class="nw-when">${esc(fmt(u.date))}${rel(u.date) ? ' · ' + esc(rel(u.date)) : ''}</span></div>
+      <h2 class="nw-t">${esc(u.title)}</h2>
+      <ul class="nw-l">${lis(u)}</ul>
+    </article>`
+  : `<details class="nw-item nw-b" data-tags="${esc(tagsOf(u).join('|'))}">
+      <summary><span class="nw-dot"></span><span class="nw-sm"><b>${esc(u.title)}</b><span class="mute">${esc(fmt(u.date))} · ${u.items.length} changement${u.items.length > 1 ? 's' : ''}</span></span><span class="nw-chev" aria-hidden="true">›</span></summary>
+      <ul class="nw-l">${lis(u)}</ul>
+    </details>`;
 
 function nouveautesPage() {
   const [last, ...old] = UPDATES;
-  app.innerHTML = `<p style="margin:0"><a class="link" href="#/plus" style="padding-left:0">← Compte</a></p><h1 style="margin-top:0">Nouveautés</h1>
+  const all = [...new Set(UPDATES.flatMap(tagsOf))];
+  const months = [];
+  old.forEach(u => { const m = monthOf(u.date); let g = months.find(x => x.m === m); if (!g) months.push(g = {m, l: []}); g.l.push(u); });
+  app.innerHTML = `<div class="nw-page">
+    <p style="margin:0"><a class="link" href="#/plus" style="padding-left:0">← Compte</a></p>
+    <h1 style="margin-top:0">Nouveautés</h1>
+    <p class="mute" style="margin:0 0 14px">Tout ce qui change dans WeakGym, du plus récent au plus ancien.</p>
+    <div class="nw-f" role="group" aria-label="Filtrer par catégorie"><button type="button" class="on" data-f="">Tout</button>${all.map(t => `<button type="button" data-f="${esc(t)}" style="--tc:${tcol(t)}">${esc(t)}</button>`).join('')}</div>
     ${block(last, true)}
-    ${old.length ? `<h2>Avant</h2>${old.map(u => block(u, false)).join('')}` : ''}`;
+    ${old.length ? `<div class="nw-hh"><h2>Historique</h2><button type="button" class="link" id="nwall">Tout déplier</button></div>
+      ${months.map(g => `<section class="nw-m"><h3 class="nw-mh">${esc(g.m)}</h3><div class="nw-tl">${g.l.map(u => block(u, false)).join('')}</div></section>`).join('')}` : ''}
+    <p class="nw-end mute" id="nwempty" hidden>Aucune mise à jour dans cette catégorie.</p>
+  </div>`;
+  const root = app.querySelector('.nw-page');
+  const apply = f => {
+    root.querySelectorAll('.nw-f button').forEach(b => b.classList.toggle('on', b.dataset.f === f));
+    root.querySelectorAll('li[data-tag]').forEach(li => { li.hidden = !!f && li.dataset.tag !== f; });
+    root.querySelectorAll('.nw-b').forEach(b => { b.hidden = !!f && !b.dataset.tags.split('|').includes(f); });
+    root.querySelectorAll('.nw-m').forEach(s => { s.hidden = !s.querySelector('.nw-b:not([hidden])'); });
+    const hh = root.querySelector('.nw-hh'); if (hh) hh.hidden = !root.querySelector('.nw-m:not([hidden])');
+    root.querySelector('#nwempty').hidden = !!root.querySelector('.nw-b:not([hidden])');
+  };
+  root.querySelector('.nw-f').onclick = e => { const b = e.target.closest('button[data-f]'); if (b) apply(b.dataset.f); };
+  const all2 = root.querySelector('#nwall');
+  if (all2) all2.onclick = () => {
+    const ds = [...root.querySelectorAll('details.nw-item')], open = ds.some(d => !d.open);
+    ds.forEach(d => { d.open = open; }); all2.textContent = open ? 'Tout replier' : 'Tout déplier';
+  };
 }
 
 window.nouveautesPage = nouveautesPage;
@@ -130,14 +180,34 @@ css.textContent = `
 @media(prefers-reduced-motion:reduce){#wgn,.wgn-c{animation:none!important}}
 `;
 css.textContent += `
-.nw-card{border-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
-.nw-card .kicker{display:block;font:800 12px var(--hf);letter-spacing:.06em;text-transform:uppercase;color:var(--acc)}
-.nw-t{font:800 22px/1.15 var(--hf);margin:6px 0 10px}
-.nw-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
-.nw-l li{display:flex;flex-direction:column;align-items:flex-start;gap:5px;line-height:1.4;font-size:15px}
-.nw-tag{padding:2px 9px;border-radius:99px;background:var(--acc);color:var(--acc-ink);font:800 11px var(--hf);letter-spacing:.04em;text-transform:uppercase}
-.nw-old summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.nw-old[open] summary{margin-bottom:8px}
+.nw-page [hidden]{display:none!important}
+.nw-f{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;margin:0 -2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.nw-f::-webkit-scrollbar{display:none}
+.nw-f button{flex:none;padding:7px 14px;min-height:36px;border-radius:99px;background:var(--soft);color:var(--ink);border:1px solid var(--line);font:700 13px var(--hf);cursor:pointer}
+.nw-f button.on{background:var(--acc);color:var(--acc-ink);border-color:transparent}
+.nw-card{position:relative;overflow:hidden;border-color:color-mix(in srgb,var(--acc) 45%,var(--line));background:linear-gradient(160deg,color-mix(in srgb,var(--acc) 10%,var(--card)),var(--card) 60%)}
+.nw-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.nw-new{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:var(--acc);color:var(--acc-ink);font:800 11px var(--hf);letter-spacing:.06em;text-transform:uppercase}
+.nw-when{font-size:13px;color:var(--mute)}
+.nw-t{font:800 24px/1.15 var(--hf);letter-spacing:-.01em;margin:12px 0 14px}
+.nw-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.nw-l li{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:11px 13px;border-radius:14px;background:color-mix(in srgb,var(--soft) 85%,transparent);line-height:1.4;font-size:15px}
+.nw-tag{padding:2px 9px;border-radius:99px;background:color-mix(in srgb,var(--tc,var(--acc)) 18%,var(--soft));color:color-mix(in srgb,var(--tc,var(--acc)) 62%,var(--ink));font:800 11px var(--hf);letter-spacing:.04em;text-transform:uppercase}
+.nw-hh{display:flex;align-items:center;justify-content:space-between;margin-top:8px}.nw-hh h2{margin:18px 0 8px}
+.nw-hh .link{font-size:14px}
+.nw-mh{font:800 13px var(--hf);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:16px 0 8px}
+.nw-tl{position:relative;padding-left:22px}
+.nw-tl:before{content:"";position:absolute;left:6px;top:10px;bottom:10px;width:2px;border-radius:2px;background:var(--line)}
+.nw-item{position:relative;margin:0 0 10px;border:1px solid var(--line);border-radius:16px;background:var(--card);padding:0 14px}
+.nw-item summary{list-style:none;cursor:pointer;min-height:56px;display:flex;align-items:center;gap:10px}
+.nw-item summary::-webkit-details-marker{display:none}
+.nw-dot{position:absolute;left:-21px;top:22px;width:12px;height:12px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 4px var(--bg)}
+.nw-sm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding:8px 0}.nw-sm .mute{font-size:13px}
+.nw-chev{font-size:22px;color:var(--mute);transition:transform .2s}
+.nw-item[open] .nw-chev{transform:rotate(90deg)}
+.nw-item .nw-l{padding:0 0 14px}
+.nw-end{text-align:center;padding:24px 0}
+@media(prefers-reduced-motion:reduce){.nw-chev{transition:none}}
 `;
 document.head.appendChild(css);
 
