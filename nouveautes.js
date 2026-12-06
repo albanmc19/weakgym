@@ -20,6 +20,15 @@
 const UPDATES = [
   {
     date: '2026-12-06',
+    title: 'Assistance avec tickets',
+    items: [
+      ['Assistance', 'La messagerie est remplacée par un vrai système d’assistance : ouvre un ticket en choisissant une catégorie (application, séance, compte, boutique…).'],
+      ['Assistance', 'Tu suis la réponse directement dans ton ticket et tu peux le marquer comme résolu. Tu es prévenu quand on te répond.'],
+      ['Assistance', 'Pour éviter le spam : 5 tickets par jour maximum, et impossible d’envoyer deux fois le même ticket.']
+    ]
+  },
+  {
+    date: '2026-12-06',
     title: 'Page Nouveautés plus claire',
     items: [
       ['Nouveautés', 'La page est refaite : la dernière mise à jour en grand, puis l’historique classé par mois.'],
@@ -94,7 +103,7 @@ const UPDATES = [
 const fmt = d => new Date(d + 'T12:00:00').toLocaleDateString((window.WG && WG.loc) || 'fr-FR', {day: 'numeric', month: 'long', year: 'numeric'});
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 
-const TAGC = {'Classé': '#e8a317', 'Quêtes': '#2fb67c', 'Boutique': '#8b5cf6', 'Poids': '#3b82f6', 'Notifications': '#ef4444', 'Musique': '#1db954', 'Badge': '#f59e0b', 'Accueil': '#06b6d4', 'Compte': '#64748b', 'Séances': '#ec4899', 'Annonces': '#f97316', 'Nouveautés': '#6366f1', 'Connexion': '#14b8a6', 'Assistant': '#a855f7'};
+const TAGC = {'Classé': '#e8a317', 'Quêtes': '#2fb67c', 'Boutique': '#8b5cf6', 'Poids': '#3b82f6', 'Notifications': '#ef4444', 'Musique': '#1db954', 'Badge': '#f59e0b', 'Accueil': '#06b6d4', 'Compte': '#64748b', 'Séances': '#ec4899', 'Annonces': '#f97316', 'Nouveautés': '#6366f1', 'Connexion': '#14b8a6', 'Assistant': '#a855f7', 'Assistance': '#0ea5e9'};
 const tcol = t => TAGC[t] || 'var(--acc)';
 const ymdNow = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 const rel = d => {
