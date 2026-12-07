@@ -16,6 +16,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="WeakGym">
 <meta name="google-adsense-account" content="ca-pub-1494144032841410">
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1494144032841410"
+     crossorigin="anonymous"></script>
 <title>WeakGym</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;800&family=Instrument+Sans:wght@400;500;600&display=swap">
 <style>
@@ -3455,10 +3457,12 @@ let adsOn = false;
 function loadAds() {
   if (adsOn || !adsConfigured()) return;
   adsOn = true;
+  if (!document.querySelector('script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]')) {
   const s = document.createElement('script');
   s.async = true; s.crossOrigin = 'anonymous';
   s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(CFG.adsenseClient);
   document.head.appendChild(s);
+  }
   mountAds();
 }
 function mountAds() {
