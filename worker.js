@@ -36,8 +36,8 @@ async function vapidJwt(aud, pubB64, dB64, sub) {
 }
 
 // ---------- Firestore (API REST, compte de service) ----------
-let TOK = null, BUDGET = 44;   // l'offre gratuite autorise 50 requêtes sortantes par exécution
-const F = (url, opt) => { BUDGET--; return fetch(url, opt); };
+let TOK = null, BUDGET = 44, SCHED = false;   // l'offre gratuite autorise 50 requêtes sortantes par exécution
+const F = (url, opt) => { if (SCHED) BUDGET--; return fetch(url, opt); };
 const pem = p => Uint8Array.from(atob(p.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '')), c => c.charCodeAt(0));
 async function token(env) {
   if (TOK && TOK.exp > Date.now() + 60000) return TOK.v;
@@ -81,6 +81,9 @@ async function getVapid(env, meta) {
 }
 
 // ---------- Envoi ----------
+// Seuls les vrais services push des navigateurs sont contactés : l'adresse vient de Firestore, donc d'un membre.
+const PUSH_HOST = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
+const okEndpoint = u => { try { const x = new URL(u); return x.protocol === 'https:' && !x.username && !x.password && !x.port && PUSH_HOST.test(x.hostname); } catch (e) { return false; } };
 async function notifyPost(env, p, vapid) {
   const fol = await fsQuery(env, { from: [{ collectionId: 'follows' }], where: eq('to', p.uid), limit: 500 });
   const ids = [...new Set(fol.map(x => g(x, 'from')).filter(x => x && x !== p.uid))].slice(0, 100);
@@ -103,7 +106,7 @@ async function notifyPost(env, p, vapid) {
   const subject = 'https://' + JSON.parse(env.SA_JSON).project_id + '.firebaseapp.com';
   for (const s of subs) {
     if (BUDGET <= 1) break;
-    const endpoint = g(s, 'endpoint'); if (!endpoint) continue;
+    const endpoint = g(s, 'endpoint'); if (!endpoint || !okEndpoint(endpoint)) continue;
     try {
       const aud = new URL(endpoint).origin; jwts[aud] = jwts[aud] || await vapidJwt(aud, vapid.pub, vapid.d, subject);
       const body = await encryptPayload(g(s, 'p256dh'), g(s, 'auth'), payload);
@@ -112,11 +115,13 @@ async function notifyPost(env, p, vapid) {
     } catch (e) { console.log('Envoi impossible', String(e).slice(0, 200)); }
   }
 }
-async function run(env) {
-  BUDGET = 44;
+async function run(env) { try { await run0(env); } finally { SCHED = false; } }
+async function run0(env) {
+  BUDGET = 44; SCHED = true;
   const meta = await fsGet(env, 'meta/push'), last = g(meta, 'lastAt');
   if (!last) { await fsPatch(env, 'meta/push', { lastAt: Date.now() }); return; }   // première exécution : on n'envoie rien pour l'existant
-  const docs = await fsQuery(env, { from: [{ collectionId: 'posts' }], where: { fieldFilter: { field: { fieldPath: 'at' }, op: 'GREATER_THAN', value: { integerValue: String(last) } } }, orderBy: [{ field: { fieldPath: 'at' }, direction: 'ASCENDING' }], limit: 10 });
+  const nowMs = Date.now();
+  const docs = await fsQuery(env, { from: [{ collectionId: 'posts' }], where: { compositeFilter: { op: 'AND', filters: [{ fieldFilter: { field: { fieldPath: 'at' }, op: 'GREATER_THAN', value: { integerValue: String(last) } } }, { fieldFilter: { field: { fieldPath: 'at' }, op: 'LESS_THAN_OR_EQUAL', value: { integerValue: String(nowMs) } } }] } }, orderBy: [{ field: { fieldPath: 'at' }, direction: 'ASCENDING' }], limit: 10 });
   if (!docs.length) return;
   const vapid = await getVapid(env, meta);
   for (const d of docs) {
@@ -134,7 +139,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
     if (url.pathname === '/vapid') {   // clé publique, lue par l'appli au moment d'activer les notifications
       try { const v = await getVapid(env); return new Response(v.pub, { headers: { ...cors, 'Content-Type': 'text/plain', 'Cache-Control': 'public, max-age=3600' } }); }
-      catch (e) { return new Response('Erreur : ' + e.message, { status: 500, headers: cors }); }
+      catch (e) { console.log('vapid', String(e).slice(0, 300)); return new Response('Erreur', { status: 500, headers: cors }); }
     }
     return new Response('WeakGym push : en ligne', { headers: cors });
   },
