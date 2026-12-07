@@ -20,6 +20,15 @@
 const UPDATES = [
   {
     date: '2026-12-07',
+    title: 'Icônes des muscles ciblés',
+    items: [
+      ['Séances', 'Chaque exercice affiche maintenant un petit personnage avec le muscle ciblé en couleur : en séance, dans le catalogue et sur la page de l’exercice.'],
+      ['Séances', 'Couleur pleine pour le muscle principal, teinte claire pour les muscles secondaires. Le personnage est vu de dos pour le dos, les triceps, les fessiers, les ischios et les mollets.'],
+      ['Notifications', 'Les notifications du Social sont plus sûres et plus fiables : un membre ne peut plus les bloquer pour les autres.']
+    ]
+  },
+  {
+    date: '2026-12-07',
     title: 'Publicité Google AdSense',
     items: [
       ['Publicité', 'WeakGym se prépare à afficher des publicités Google AdSense, pour aider à financer l’application et la garder gratuite.'],
