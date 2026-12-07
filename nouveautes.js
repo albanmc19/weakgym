@@ -19,6 +19,15 @@
 
 const UPDATES = [
   {
+    date: '2026-12-07',
+    title: 'Publicité Google AdSense',
+    items: [
+      ['Publicité', 'WeakGym se prépare à afficher des publicités Google AdSense, pour aider à financer l’application et la garder gratuite.'],
+      ['Publicité', 'Tu gardes la main : tu peux accepter ou refuser les cookies publicitaires à tout moment depuis « Paramètres des cookies », en bas de page.'],
+      ['Compte', 'Aucun changement pour tes séances, ton classé ni tes WeakCoins.']
+    ]
+  },
+  {
     date: '2026-12-06',
     title: 'Assistance avec tickets',
     items: [
