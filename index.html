@@ -512,6 +512,7 @@ body.onb nav,body.onb #me{display:none!important}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="ios-compat.js"></script>
+<script src="exicons.js"></script>
 <script src="i18n-dict.js"></script>
 <script src="i18n-ru.js"></script>
 <script src="i18n.js"></script>
@@ -557,6 +558,7 @@ document.addEventListener('visibilitychange', async () => {
 const $ = s => document.querySelector(s), app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const VID = /^(www\.|m\.)?(youtube\.com|youtube-nocookie\.com|youtu\.be|vimeo\.com)$/i;
+const exIco = (name, cat, size) => { try { return window.ExIcons ? ExIcons.html(name, {cat, size, lib: LIB}) : ''; } catch (e) { return ''; } };   // icône du muscle ciblé (exicons.js)
 const okUrl = u => { try { const x = new URL(u); return x.protocol === 'https:' && VID.test(x.hostname) && !x.username && !x.password; } catch (e) { return false; } };
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const fmt = d => new Date(d + 'T12:00').toLocaleDateString(WG.loc, {weekday:'long', day:'numeric', month:'long'});
@@ -1047,7 +1049,7 @@ async function exercisesPage(cat, eid) {
   const plur = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
   const card = (e, sc) => {
     const g = gOf(e.cat), th = exImg(e) || thumb(e.video), hv = okUrl(e.video);
-    return `<a class="xc2 g${g}" href="#/exercices/${esc(e.cat)}/${esc(e.id)}"><div class="xth ${hv ? '' : 'nv'}">${th ? `<img src="${esc(th)}" alt="" loading="lazy">` : ''}${hv ? '<span class="cxpl"></span>' : (th ? '' : `<span class="mo">${esc((e.name || '?')[0].toUpperCase())}</span>`)}</div>
+    return `<a class="xc2 g${g}" href="#/exercices/${esc(e.cat)}/${esc(e.id)}"><div class="xth ${hv ? '' : 'nv'}">${th ? `<img src="${esc(th)}" alt="" loading="lazy">` : ''}${hv ? '<span class="cxpl"></span>' : (th ? '' : `<span class="mo">${esc((e.name || '?')[0].toUpperCase())}</span>`)}${exIco(e.name, e.cat) ? `<span class="exb-w">${exIco(e.name, e.cat)}</span>` : ''}</div>
       <div class="xb">${sc ? `<span class="pc">${esc(CATN[e.cat] || '')}</span>` : ''}<b>${esc(e.name)}</b>${e.desc ? `<p>${esc(e.desc)}</p>` : ''}</div></a>`;
   };
 
@@ -1140,7 +1142,7 @@ async function exercisesPage(cat, eid) {
     const c = e.cat, g = gOf(c), th = exImg(e) || thumb(e.video), hv = okUrl(e.video), more = list.filter(x => x.cat === c && x.id !== e.id).slice(0, 6);
     app.innerHTML = `<div class="xd g${g}">
       <p style="margin:0 0 12px"><a class="link" href="#/exercices/${esc(c)}" style="padding-left:0">‹ ${esc(CATN[c])}</a></p>
-      <div class="xk">${esc(CATS[g].g)} · ${esc(CATN[c])}</div><h1>${esc(e.name)}</h1>
+      <div class="xhd"><div><div class="xk">${esc(CATS[g].g)} · ${esc(CATN[c])}</div><h1>${esc(e.name)}</h1></div>${exIco(e.name, c, 'lg')}</div>
       ${!hv && th ? `<div class="xv st"><img src="${esc(th)}" alt=""></div>` : ''}
       <section class="xsec" id="xpg" hidden><h2>Fiche explicative</h2><div class="xpb"></div><p class="mute" style="font-size:13px;margin:8px 0 0">Touche l’image pour l’agrandir.</p></section>
       ${hv ? `<button class="xv" id="xv" type="button" aria-label="Lire la vidéo">${th ? `<img src="${esc(th)}" alt="">` : ''}<span class="cxpl"></span></button>
@@ -1438,7 +1440,7 @@ async function viewSession(id, label) {
     <div class="bar"><i style="width:${s.exercises.length ? n / s.exercises.length * 100 : 0}%"></i></div>
     ${n && n === s.exercises.length ? '<div class="card fin">Séance terminée. Bien joué.</div>' : ''}
     <div class="exl">${s.exercises.map((e, i) => `<article class="xc ${mine.done[i] ? 'done' : ''} ${i === nxt ? 'now' : ''}">
-      <div class="xh"><input type="checkbox" id="c${i}" data-i="${i}" ${mine.done[i] ? 'checked' : ''}><label for="c${i}" class="nm">${esc(e.name)}</label><span class="xn">${i + 1}/${s.exercises.length}</span></div>
+      <div class="xh"><input type="checkbox" id="c${i}" data-i="${i}" ${mine.done[i] ? 'checked' : ''}>${exIco(e.name, e.cat)}<label for="c${i}" class="nm">${esc(e.name)}</label><span class="xn">${i + 1}/${s.exercises.length}</span></div>
       <div class="pills">${e.sets || e.reps ? `<span class="pill">${e.sets && e.reps ? esc(e.sets) + ' × ' + esc(e.reps) : e.sets ? esc(e.sets) + ' séries' : esc(e.reps) + ' reps'}</span>` : ''}${e.load ? `<span class="pill">Prévu : ${esc(e.load)}</span>` : ''}${parseRest(e.rest) ? `<button class="pill" data-rest="${i}" aria-label="Lancer le chrono de repos">Repos ${esc(e.rest)}</button>` : e.rest ? `<span class="pill">Repos ${esc(e.rest)}</span>` : ''}</div>
       ${e.notes ? `<p class="xnote">${esc(e.notes)}</p>` : ''}
       <div class="last" data-last="${i}"></div>
