@@ -20,6 +20,14 @@
 const UPDATES = [
   {
     date: '2026-12-08',
+    title: 'Page de connexion aux couleurs de Noël',
+    items: [
+      ['Connexion', 'La page de connexion passe en mode Noël : neige qui tombe, bandeau avec guirlande et compte à rebours, bonnet de Père Noël sur le logo.'],
+      ['Connexion', 'Les boutons et les étapes prennent les couleurs rouge et vert de Noël. Le mode s’éteint tout seul après le 6 janvier.']
+    ]
+  },
+  {
+    date: '2026-12-08',
     title: 'Accueil refait aux couleurs de Noël',
     items: [
       ['Accueil', 'L’accueil est refait : toutes les fonctions de l’appli sont maintenant accessibles en un geste, rangées en trois groupes (Entraînement, Communauté, Outils) avec de vraies icônes.'],
