@@ -42,10 +42,13 @@ WC_BADGES['badge-couronne'] = {label: 'Badge Couronne', color: '#eab308',
 /* badge obtenu par la connexion quotidienne (pas dans CATALOG : il ne s'achète pas ; id identique aux règles Firestore et à connexion.js) */
 WC_BADGES['badge-assidu'] = {label: 'Badge Assidu', color: '#10b981',
   mark: '<rect x="7" y="8.200" width="10" height="8.800" rx="1.800" fill="none" stroke="#fff" stroke-width="1.300"/><path fill="#fff" d="M7 10a1.800 1.800 0 0 1 1.800-1.800h6.400A1.800 1.800 0 0 1 17 10v1.300H7z"/><path d="M9.600 6.900v2.300M14.400 6.900v2.300" stroke="#fff" stroke-width="1.300" stroke-linecap="round"/><path fill="none" stroke="#fff" stroke-width="1.350" stroke-linecap="round" stroke-linejoin="round" d="M9.700 14.200l1.700 1.700 3-3.200"/>'};
+/* badge obtenu avec le calendrier de l'Avent (pas dans CATALOG : il ne s'achète pas ; id identique aux règles Firestore et à noel.js) */
+WC_BADGES['badge-noel'] = {label: 'Badge Noël WeakGym', color: '#dc2626',
+  mark: '<polygon fill="#fff" points="12,6 14.4,9.2 13.2,9.2 15.4,12.2 13.9,12.2 16.4,15.4 7.6,15.4 10.1,12.2 8.6,12.2 10.8,9.2 9.6,9.2"/><rect fill="#fff" x="11.1" y="15.4" width="1.8" height="1.6"/>'};
 const badgeSvg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${SEAL}${WC_BADGES[k].mark}</svg>`;
 /* appelé par wgBadges() de social.js : renvoie les badges de boutique possédés par un membre */
 window.wcBadgesHtml = u => !u || !Array.isArray(u.items) ? '' : Object.keys(WC_BADGES).filter(k => u.items.includes(k)).map(k =>
-  `<span class="vb" style="color:${WC_BADGES[k].color}" role="img" aria-label="${WC_BADGES[k].label}" title="${WC_BADGES[k].label} · ${k === 'badge-assidu' ? 'obtenu par la connexion quotidienne' : 'acheté avec des WeakCoins'}">${badgeSvg(k)}</span>`).join('');
+  `<span class="vb" style="color:${WC_BADGES[k].color}" role="img" aria-label="${WC_BADGES[k].label}" title="${WC_BADGES[k].label} · ${k === 'badge-assidu' ? 'obtenu par la connexion quotidienne' : k === 'badge-noel' ? 'obtenu avec le calendrier de l’Avent' : 'acheté avec des WeakCoins'}">${badgeSvg(k)}</span>`).join('');
 
 /* ---------- logo WeakCoin : pièce aux couleurs de l'appli, avec la barre penchée du logo WeakGym ---------- */
 const coin = (px = 20) => `<svg class="wc-coin" width="${px}" height="${px}" viewBox="0 0 48 48" role="img" aria-label="WeakCoin"><circle cx="24" cy="24" r="22" style="fill:var(--acc)"/><circle cx="24" cy="24" r="17.5" fill="none" stroke="var(--acc-ink)" stroke-opacity=".45" stroke-width="1.8"/><rect x="19" y="13" width="10" height="22" rx="3.4" style="fill:var(--acc-ink)" transform="translate(24 24) skewX(-12) translate(-24 -24)"/></svg>`;
