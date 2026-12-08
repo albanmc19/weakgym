@@ -554,6 +554,25 @@ body.onb nav,body.onb #me{display:none!important}
  @keyframes xmfall{from{transform:translate3d(0,0,0);opacity:0}12%{opacity:.8}to{transform:translate3d(16px,130px,0);opacity:.1}}
  @keyframes xmtw{from{opacity:.6}to{opacity:1}}
 }
+
+/* ===== Page de connexion : mode Noël ===== */
+.lp.xm{--acc:#d93025;--acc-ink:#fff;position:relative;z-index:1}
+@media(prefers-color-scheme:dark){.lp.xm{--acc:#ff6b61;--acc-ink:#1a0505}}
+.lp.xm h1{margin-top:30px}
+.lp.xm h1 em{position:relative}
+.xm-hat2{position:absolute;right:-.2em;top:-.36em;width:.55em;height:.48em;transform:rotate(10deg);pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
+.lp.xm .how li:nth-child(even):before{background:var(--ok);color:#fff}
+@media(prefers-color-scheme:dark){.lp.xm .how li:nth-child(even):before{color:#04231a}}
+.lp.xm .feat li{border-top:3px solid var(--acc)}
+.lp.xm .feat li:nth-child(2){border-top-color:var(--ok)}
+.lp.xm .feat li:nth-child(3){border-top-color:#e8a317}
+.xm-fall{--fl:#8fb0ee;position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+@media(prefers-color-scheme:dark){.xm-fall{--fl:#fff}}
+.xm-fall i{position:absolute;top:var(--t);left:var(--x);width:var(--s);height:var(--s);border-radius:50%;background:var(--fl);opacity:.7}
+@media(prefers-reduced-motion:no-preference){
+ .xm-fall i{top:-10px;animation:xmfall2 var(--d) linear infinite;animation-delay:var(--dl)}
+ @keyframes xmfall2{from{transform:translate3d(0,0,0);opacity:0}8%{opacity:.8}to{transform:translate3d(34px,108vh,0);opacity:.15}}
+}
 </style>
 </head>
 <body>
@@ -1294,6 +1313,27 @@ async function exercisesPage(cat, eid) {
   body();
 }
 
+// ----- Mode Noël : actif du 1er décembre au 6 janvier, s'éteint tout seul -----
+const xmasOn = () => { const d = new Date(), m = d.getMonth(); return m === 11 || (m === 0 && d.getDate() <= 6); };
+const XM_HAT = '<svg class="xm-hat" viewBox="0 0 34 30" aria-hidden="true"><path d="M5 23C7 9 16 3 27 6c-3 3-3 9-1 14z" fill="#d93025"/><rect x="3" y="20" width="27" height="7" rx="3.5" fill="#fff"/><circle cx="27" cy="6" r="3.8" fill="#fff"/></svg>';
+const XM_TREE = '<svg class="xm-tree" viewBox="0 0 40 48" aria-hidden="true"><path d="M20 2l1.8 3.7 4 .6-2.9 2.8.7 4L20 11.2l-3.6 1.9.7-4-2.9-2.8 4-.6z" fill="#f6c343"/><path d="M20 10L10 23h5L6 35h28l-9-12h5z" fill="#1f9d63"/><rect x="17" y="35" width="6" height="8" rx="1.2" fill="#8a5a3a"/><circle cx="16" cy="29" r="1.9" fill="#ff5a4f"/><circle cx="24" cy="31" r="1.9" fill="#f6c343"/><circle cx="20" cy="22" r="1.7" fill="#6ea2ff"/><circle cx="13" cy="33" r="1.5" fill="#f6c343"/><circle cx="27" cy="33.5" r="1.5" fill="#ff5a4f"/></svg>';
+function xmasBanner() {
+  const d = new Date(), y = d.getFullYear(), m = d.getMonth();
+  const n = Math.ceil((new Date(y, 11, 25) - new Date(y, m, d.getDate())) / 864e5);
+  const big = m === 0 ? 'Bonne année !' : n > 1 ? `Noël dans ${n} jours` : n === 1 ? 'Noël, c’est demain' : n === 0 ? 'Joyeux Noël !' : 'Joyeuses fêtes !';
+  let fl = '';
+  for (let i = 0; i < 16; i++) fl += `<i style="--x:${(i * 37 + 9) % 97}%;--t:${(i * 23) % 80}%;--s:${3 + (i % 3) * 1.5}px;--d:${6 + (i % 4) * 1.6}s;--dl:-${((i * 7) % 10) * .8}s"></i>`;
+  return `<div class="xm-ban" role="note"><span class="xm-snow" aria-hidden="true">${fl}</span>${XM_TREE}<div class="xm-tx"><b>${big}</b><span>Bonnes fêtes avec WeakGym</span></div></div>`;
+}
+
+// Neige légère sur toute la page (page de connexion) : couche fixe derrière le contenu
+function xmasSnow() {
+  let fl = '';
+  for (let i = 0; i < 26; i++) fl += `<i style="--x:${(i * 41 + 7) % 98}%;--t:${(i * 29) % 95}%;--s:${3 + (i % 4) * 1.4}px;--d:${9 + (i % 5) * 2.2}s;--dl:-${((i * 11) % 13) * .9}s"></i>`;
+  return `<div class="xm-fall" aria-hidden="true">${fl}</div>`;
+}
+const XM_HAT2 = XM_HAT.replace('class="xm-hat"', 'class="xm-hat2"');
+
 async function route() {
   flushSession(); sessionFlush = null;   // on quitte peut-être une séance : tout est enregistré avant de changer de page
   if (pageUnsub) { pageUnsub(); pageUnsub = null; }
@@ -1304,12 +1344,14 @@ async function route() {
   { const lp = (location.hash || '').split('/')[1]; if ((lp === 'confidentialite' || lp === 'cookies') && window.wgLegal) return wgLegal.page(lp); }   // politique de confidentialité et cookies : visibles avec ou sans compte
   if (!user && pending) return verifyScreen();
   if (!user) {
-    app.innerHTML = `<section class="lp">
+    const xm = xmasOn();
+    app.innerHTML = `${xm ? xmasSnow() : ''}<section class="lp${xm ? ' xm' : ''}">
       <div class="lp-top">WEAKGYM</div>
       <div class="lp-grid">
         <div class="lp-a">
+          ${xm ? xmasBanner() : ''}
           <div class="kicker">Ton coach de poche · 100 % gratuit</div>
-          <h1>Weak<em>Gym</em></h1>
+          <h1>Weak<em>Gym${xm ? XM_HAT2 : ''}</em></h1>
           <p class="lp-tag">Ta séance, prête quand tu l’es.</p>
           <p class="lead">Retrouve le programme du jour, coche chaque exercice, note tes charges et regarde tes progrès grimper semaine après semaine. Ou crée tes propres séances avec l’assistant.</p>
           ${refGet() ? '<div class="card inst"><b>Tu as reçu une invitation.</b><br><span class="mute">Crée ton compte pour rejoindre ton ami(e) sur WeakGym.</span></div>' : ''}
@@ -1410,19 +1452,6 @@ async function all() {
   if (!isAdmin && myProf.mode === 'perso') return [];
   const s = await db.collection('sessions').orderBy('date', 'desc').get();
   return s.docs.map(d => ({id: d.id, ...d.data()}));
-}
-
-// ----- Mode Noël : actif du 1er décembre au 6 janvier, s'éteint tout seul -----
-const xmasOn = () => { const d = new Date(), m = d.getMonth(); return m === 11 || (m === 0 && d.getDate() <= 6); };
-const XM_HAT = '<svg class="xm-hat" viewBox="0 0 34 30" aria-hidden="true"><path d="M5 23C7 9 16 3 27 6c-3 3-3 9-1 14z" fill="#d93025"/><rect x="3" y="20" width="27" height="7" rx="3.5" fill="#fff"/><circle cx="27" cy="6" r="3.8" fill="#fff"/></svg>';
-const XM_TREE = '<svg class="xm-tree" viewBox="0 0 40 48" aria-hidden="true"><path d="M20 2l1.8 3.7 4 .6-2.9 2.8.7 4L20 11.2l-3.6 1.9.7-4-2.9-2.8 4-.6z" fill="#f6c343"/><path d="M20 10L10 23h5L6 35h28l-9-12h5z" fill="#1f9d63"/><rect x="17" y="35" width="6" height="8" rx="1.2" fill="#8a5a3a"/><circle cx="16" cy="29" r="1.9" fill="#ff5a4f"/><circle cx="24" cy="31" r="1.9" fill="#f6c343"/><circle cx="20" cy="22" r="1.7" fill="#6ea2ff"/><circle cx="13" cy="33" r="1.5" fill="#f6c343"/><circle cx="27" cy="33.5" r="1.5" fill="#ff5a4f"/></svg>';
-function xmasBanner() {
-  const d = new Date(), y = d.getFullYear(), m = d.getMonth();
-  const n = Math.ceil((new Date(y, 11, 25) - new Date(y, m, d.getDate())) / 864e5);
-  const big = m === 0 ? 'Bonne année !' : n > 1 ? `Noël dans ${n} jours` : n === 1 ? 'Noël, c’est demain' : n === 0 ? 'Joyeux Noël !' : 'Joyeuses fêtes !';
-  let fl = '';
-  for (let i = 0; i < 16; i++) fl += `<i style="--x:${(i * 37 + 9) % 97}%;--t:${(i * 23) % 80}%;--s:${3 + (i % 3) * 1.5}px;--d:${6 + (i % 4) * 1.6}s;--dl:-${((i * 7) % 10) * .8}s"></i>`;
-  return `<div class="xm-ban" role="note"><span class="xm-snow" aria-hidden="true">${fl}</span>${XM_TREE}<div class="xm-tx"><b>${big}</b><span>Bonnes fêtes avec WeakGym</span></div></div>`;
 }
 
 async function home() {
