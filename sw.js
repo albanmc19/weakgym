@@ -1,8 +1,8 @@
 /* Service worker WeakGym : installation comme une appli + notifications push.
    Réseau d'abord (les mises à jour du site arrivent tout de suite), cache en secours si le réseau est coupé.
    Firebase/Google ne sont jamais mis en cache. */
-const CACHE = 'weakgym-v4';
-const SHELL = ['./', 'index.html', 'social.js', 'social.css', 'classe.js', 'classe.css', 'live.js', 'update.js', 'boutique.js', 'connexion.js', 'notifs.js', 'nouveautes.js', 'ios-compat.js', 'i18n-dict.js', 'i18n-ru.js', 'i18n.js', 'manifest.webmanifest', 'notifications.json', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'weakgym-v5';
+const SHELL = ['./', 'index.html', 'social.js', 'social.css', 'classe.js', 'classe.css', 'live.js', 'update.js', 'boutique.js', 'connexion.js', 'notifs.js', 'nouveautes.js', 'exicons.js', 'ios-compat.js', 'i18n-dict.js', 'i18n-ru.js', 'i18n.js', 'manifest.webmanifest', 'notifications.json', 'icon-192.png', 'icon-512.png', 'icon-192.png?v=2', 'icon-512.png?v=2', 'apple-touch-icon.png', 'apple-touch-icon.png?v=2'];
 
 /* Notification « WeakGym a été mis à jour » : seulement si c'est une mise à jour (pas la 1re installation),
    si les notifications sont activées (abonnement push présent) et si l'appli n'est pas déjà à l'écran
