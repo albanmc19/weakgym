@@ -20,6 +20,15 @@
 const UPDATES = [
   {
     date: '2026-12-08',
+    title: 'Accueil refait aux couleurs de Noël',
+    items: [
+      ['Accueil', 'L’accueil est refait : toutes les fonctions de l’appli sont maintenant accessibles en un geste, rangées en trois groupes (Entraînement, Communauté, Outils) avec de vraies icônes.'],
+      ['Accueil', 'Nouveaux raccourcis : Exercices, Classé, Social, Boutique, Parrainage et Nouveautés.'],
+      ['Noël', 'Un bandeau de Noël avec guirlande, neige et compte à rebours jusqu’au 25 décembre, et un bonnet de Père Noël sur ta photo. Le mode Noël s’éteint tout seul après le 6 janvier.']
+    ]
+  },
+  {
+    date: '2026-12-08',
     title: 'WeakGym passe en mode Noël',
     items: [
       ['Noël', 'WeakGym se met aux couleurs de Noël : le logo de l’application a changé pour l’occasion.'],
