@@ -19,6 +19,23 @@
 
 const UPDATES = [
   {
+    date: '2026-12-08',
+    title: 'WeakGym passe en mode Noël',
+    items: [
+      ['Noël', 'WeakGym se met aux couleurs de Noël : le logo de l’application a changé pour l’occasion.'],
+      ['Noël', 'L’écran de chargement change aussi : tu retrouves l’ambiance de Noël dès l’ouverture de l’appli.']
+    ]
+  },
+  {
+    date: '2026-12-08',
+    title: 'Page Compte refaite',
+    items: [
+      ['Compte', 'Chaque réglage a maintenant sa vraie icône : profil, poids, assistance, nouveautés, membres, musique, parrainage, confidentialité et cookies.'],
+      ['Compte', 'Les réglages sont regroupés en listes plus lisibles, avec ta photo, ton nom et ton e-mail en haut de la page.'],
+      ['Assistance', 'Le nombre de tickets ou de réponses non lues s’affiche directement à côté de « Assistance ».']
+    ]
+  },
+  {
     date: '2026-12-07',
     title: 'Icônes des muscles ciblés',
     items: [
