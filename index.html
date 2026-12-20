@@ -689,7 +689,7 @@ auth.onAuthStateChanged(async u => {
   $('#out').hidden = !user; try { WG.picker(!user); } catch (e) {} watchMsgs(); try { window.watchSocialPosts && watchSocialPosts(); } catch (e) {}
   if (user && myProf.onboarded === undefined && myProf.seen === undefined && !myProf.name) myProf.onboarded = false;
   const refId = user && myProf.seen === undefined && !myProf.name && !myProf.refBy && refGet() !== user.uid ? refGet() : '';   // nouveau compte arrivé via un lien de parrainage
-  if (user) db.collection('users').doc(user.uid).set({name: myProf.name || nm(user), email: user.email, seen: Date.now(), ...(myProf.joined ? {} : {joined: Date.parse(u.metadata && u.metadata.creationTime) || Date.now()}), ...(refId ? {refBy: refId} : {})}, {merge: true}).then(() => { if (refId) { try { localStorage.removeItem(REFKEY); } catch (e) {} } return myProf.onboarded === false ? db.collection('users').doc(user.uid).set({onboarded: false}, {merge: true}) : null; }).catch(() => {});
+  if (user) db.collection('users').doc(user.uid).set({name: myProf.name || nm(user), email: user.email, seen: Date.now(), ...(myProf.joined ? {} : {joined: Date.parse(u.metadata && u.metadata.creationTime) || Date.now()}), ...(refId ? {refBy: refId} : {}), ...(fresh ? {createdAt: firebase.firestore.FieldValue.serverTimestamp()} : {})}, {merge: true}).then(() => { if (refId) { try { localStorage.removeItem(REFKEY); } catch (e) {} } return myProf.onboarded === false ? db.collection('users').doc(user.uid).set({onboarded: false}, {merge: true}) : null; }).then(() => fresh ? db.collection('users').doc(user.uid).get().then(d => { if (d.exists && d.data().createdAt) myProf.createdAt = d.data().createdAt; }) : null).catch(() => {});
   beatSync(); setWho(); Promise.resolve(route()).catch(() => {}).then(hideSplash); notifCheck(); try { annStart(); loginNotifCheck(); } catch (e) {} try { window.wgPush && wgPush.sync(); } catch (e) {}
 });
 $('#out').onclick = () => { bye(); stopRest(); auth.signOut(); };
@@ -1065,7 +1065,7 @@ async function plusPage() {
     row('#/profil', 'm_profil', 'g0', 'Mon profil', 'Photo, abonnés, statut'),
     row('#/poids', 'm_poids', 'g1', 'Mon poids', 'Suivi de ton poids'),
     row('#/assistance', 'm_aide', 'g2', isAdmin ? 'Tickets d’assistance' : 'Assistance', isAdmin ? 'Les demandes des membres' : 'Un problème ? Ouvre un ticket', unread || ''),
-    row('#/telephone', 'm_phone', user.phoneNumber ? 'g1' : 'g5', user.phoneNumber ? 'Numéro vérifié' : 'Vérifier mon numéro', user.phoneNumber ? esc(maskPhone(user.phoneNumber)) : 'Pour publier sur le social et proposer des séances', user.phoneNumber ? '' : '!'),
+    waitLeft() > 0 ? row('#/attente', 'm_news', 'g5', 'Publication dans ' + fmtLeft(waitLeft()).replace(/ \d+ s$/, ''), 'Les nouveaux comptes attendent 24 h avant de publier', '⏳') : '',
     row('#/nouveautes', 'm_news', 'g3', 'Nouveautés', window.wgNews ? 'Dernière mise à jour · ' + wgNews.label : 'Les changements de l’appli')
   )}
   ${list(
@@ -1449,7 +1449,7 @@ async function route() {
     if (page === 'musique') return await musicPage();
     if (page === 'classe') return await classePage();
     if (page === 'plus') return await plusPage();
-    if (page === 'telephone') return await phonePage();
+    if (page === 'attente') return await waitPage();
     if (page === 'calendrier') return await calendarPage();
     if (page === 'activite' && isAdmin) return await activityPage(id);
     if (page === 'inscrits' && isAdmin) return await usersPage();
@@ -2140,7 +2140,7 @@ const exList = a => `<ol style="margin:10px 0 0;padding-left:22px">${propEx(a).m
 const permMsg = e => e && e.code === 'permission-denied' ? 'Accès refusé : ajoute les règles Firestore pour les collections « proposals » et « announcements ».' : (e && e.message) || 'Erreur';
 
 async function proposePage(id) {
-  if (!phoneOk()) { app.innerHTML = '<h1>Proposer une séance</h1>' + phoneCard('proposer une séance'); $('#phgo').onclick = () => phoneModal({reason: 'proposer une séance', onDone: () => proposePage(id)}); return; }
+  if (!waitOk()) { app.innerHTML = '<h1>Proposer une séance</h1>' + waitCard('proposer une séance'); waitTick(app, () => proposePage(id)); return; }
   if (id) return proposalForm(id === 'new' ? null : id);
   app.innerHTML = `<h1>Proposer une séance</h1><p class="mute">Crée ta séance et envoie-la : si elle est acceptée, elle rejoint le calendrier avec ton nom.</p><p class="row"><a class="btn" href="#/proposer/new">+ Nouvelle proposition</a></p><div id="pl"><p class="mute">Chargement…</p></div>`;
   let list;
@@ -2197,7 +2197,7 @@ async function proposalForm(id) {
       $('#sv').disabled = true;
       const data = {title: s.title.trim().slice(0, 100), exercises: ex, name: (myProf.name || nm(user)).slice(0, 60), status: 'pending', updatedAt: Date.now()};
       try {
-        if (!phoneOk()) throw new Error('Vérifie ton numéro de téléphone (Compte › Vérifier mon numéro) pour proposer une séance.');
+        if (!waitOk()) throw new Error('Ton compte doit avoir plus de 24 h pour proposer une séance (reste ' + fmtLeft(waitLeft()) + ').');
         if (id) await PROP().doc(id).update({...data, cat: cat || firebase.firestore.FieldValue.delete(), reason: firebase.firestore.FieldValue.delete()});
         else {
           if ((await PROP().where('uid', '==', user.uid).where('status', '==', 'pending').get()).size >= 10) throw new Error('Tu as déjà 10 propositions en attente : attends qu’elles soient traitées.');
@@ -2927,113 +2927,48 @@ async function devCheck(uid) {
   catch (e) { return 'ok'; }
 }
 
-// ====== Vérification du numéro de téléphone (code par SMS, lié au compte Firebase) ======
-// Un numéro vérifié débloque : publier sur le social, proposer des séances. L'administrateur en est dispensé.
-// Le numéro reste dans Firebase Authentication : il n'est ni copié dans la base ni montré aux autres membres.
-// La vraie protection est côté serveur : les règles Firestore testent « request.auth.token.phone_number » (voir firestore-telephone.rules.txt).
-const phoneOk = () => !!user && (isAdmin || !!user.phoneNumber);
-const toE164 = raw => {
-  let t = String(raw || '').replace(/[\s.\-()]/g, '');
-  if (t.startsWith('00')) t = '+' + t.slice(2);
-  if (/^0[1-9]\d{8}$/.test(t)) t = '+33' + t.slice(1);   // numéro français : 06 12 34 56 78 → +33612345678
-  return /^\+[1-9]\d{7,14}$/.test(t) ? t : '';
-};
-const maskPhone = n => { n = String(n || ''); return n.length > 6 ? n.slice(0, 3) + ' ' + '•'.repeat(n.length - 5) + ' ' + n.slice(-2) : n; };
-const PHERR = {
-  'auth/invalid-phone-number': 'Numéro invalide. Exemple : 06 12 34 56 78.',
-  'auth/missing-phone-number': 'Saisis ton numéro de téléphone.',
-  'auth/invalid-verification-code': 'Code incorrect. Vérifie le SMS et réessaie.',
-  'auth/missing-verification-code': 'Saisis le code reçu par SMS.',
-  'auth/code-expired': 'Ce code a expiré. Demande-en un nouveau.',
-  'auth/session-expired': 'Ce code a expiré. Demande-en un nouveau.',
-  'auth/credential-already-in-use': 'Ce numéro est déjà associé à un autre compte WeakGym.',
-  'auth/account-exists-with-different-credential': 'Ce numéro est déjà associé à un autre compte WeakGym.',
-  'auth/too-many-requests': 'Trop d’essais. Attends quelques minutes puis réessaie.',
-  'auth/quota-exceeded': 'Trop de SMS envoyés pour le moment. Réessaie plus tard.',
-  'auth/captcha-check-failed': 'La vérification anti-robot a échoué. Réessaie.',
-  'auth/network-request-failed': 'Réseau indisponible. Réessaie.',
-  'auth/operation-not-allowed': 'La vérification par SMS n’est pas encore activée (Firebase › Authentication › Méthode de connexion › Téléphone).',
-  'auth/billing-not-enabled': 'La vérification par SMS demande le forfait Blaze de Firebase.',
-  'auth/unauthorized-domain': 'Ce site n’est pas dans les domaines autorisés de Firebase (Authentication › Paramètres).',
-  'auth/requires-recent-login': 'Reconnecte-toi puis réessaie.'
-};
-function phoneModal(opts = {}) {
-  if (!user) return;
-  if (user.phoneNumber) { opts.onDone && opts.onDone(); return; }
+// ====== Attente de 24 h avant de publier / proposer une séance ======
+// Un compte neuf doit avoir 24 h d'ancienneté pour publier sur le social et proposer des séances (l'administrateur en est dispensé).
+// La date de création (users/<uid>.createdAt) est écrite avec l'heure du SERVEUR à la première connexion et n'est plus modifiable :
+// la vraie protection est côté serveur (règles Firestore, fonction waitOk). Les comptes créés avant cette mise à jour n'ont pas ce champ : ils ne sont pas concernés.
+const WAIT_MS = 24 * 3600 * 1000;
+const createdMs = () => { const c = myProf && myProf.createdAt; return c ? (typeof c.toMillis === 'function' ? c.toMillis() : (+c || 0)) : 0; };
+const waitLeft = () => (!user || isAdmin || !createdMs()) ? 0 : Math.max(0, createdMs() + WAIT_MS + 30000 - Date.now());   // +30 s de marge (horloge du téléphone)
+const waitOk = () => !!user && waitLeft() === 0;
+const fmtLeft = ms => { const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h + ' h ' + String(m).padStart(2, '0') + ' min ' + String(x).padStart(2, '0') + ' s'; };
+/* met à jour le compte à rebours (#wcd) chaque seconde ; s'arrête tout seul quand l'élément disparaît ; appelle onDone à zéro */
+function waitTick(root, onDone) {
+  const paint = () => { const e = root.querySelector('#wcd'); if (e) e.textContent = fmtLeft(waitLeft()); return !!e; };
+  paint();
+  const t = setInterval(() => {
+    if (!paint()) return clearInterval(t);
+    if (waitLeft() <= 0) { clearInterval(t); onDone && onDone(); }
+  }, 1000);
+  return t;
+}
+const waitCard = reason => `<div class="card"><b>Encore un peu de patience ⏳</b><p class="mute" style="margin:6px 0 12px">Pour ${esc(reason)}, ton compte doit avoir plus de 24 h. Ça protège la communauté contre les faux comptes.</p><div style="text-align:center"><span class="mute" style="font-size:13px">Disponible dans</span><div id="wcd" style="font-size:28px;font-weight:800;margin-top:4px"></div></div></div>`;
+function waitModal(reason, then) {
   const el = document.createElement('div'); el.className = 'modal';
-  el.innerHTML = '<div class="sheet" role="dialog" aria-label="Vérifier mon numéro"><div id="phb"></div><div id="phrc"></div></div>';
+  el.innerHTML = `<div class="sheet" role="dialog" aria-label="Compte trop récent"><h2 style="margin-top:0">Encore un peu de patience ⏳</h2><p class="mute" style="margin-top:0">Pour ${esc(reason)}, ton compte doit avoir plus de 24 h. Ça protège la communauté contre les faux comptes.</p><div class="card fin" style="text-align:center;margin:12px 0"><span class="mute" style="font-size:13px">Disponible dans</span><div id="wcd" style="font-size:28px;font-weight:800;margin-top:4px"></div></div><button id="wok" type="button" style="width:100%">Compris</button></div>`;
   document.body.appendChild(el);
-  const q = x => el.querySelector(x);
-  let rv = null, conf = null, num = '', tick = 0;
-  const clearRv = () => { try { rv && rv.clear(); } catch (e) {} rv = null; };
-  const close = () => { clearInterval(tick); clearRv(); document.removeEventListener('keydown', kd); el.remove(); };
+  let t = 0;
+  const close = () => { clearInterval(t); document.removeEventListener('keydown', kd); el.remove(); };
   const kd = ev => { if (ev.key === 'Escape') close(); };
   document.addEventListener('keydown', kd);
   el.onclick = ev => { if (ev.target === el) close(); };
-  const err = t => { const e = q('#phe'); if (e) { e.textContent = t || ''; e.hidden = !t; } };
-  const msg = e => PHERR[e && e.code] || (e && e.message) || 'Erreur';
-  const step1 = () => {
-    clearInterval(tick);
-    q('#phb').innerHTML = `<h2 style="margin-top:0">Vérifie ton numéro</h2>
-      <p class="mute" style="margin-top:0">${opts.reason ? 'Pour ' + esc(opts.reason) + ', c' : 'C'}onfirme ton numéro de mobile. Tu reçois un code par SMS. Ton numéro n’est pas affiché aux autres membres.</p>
-      <label for="phn">Numéro de mobile</label><input id="phn" type="tel" inputmode="tel" autocomplete="tel" placeholder="06 12 34 56 78 ou +33 6 12 34 56 78" value="${esc(num)}">
-      <p id="phe" class="err" role="alert" hidden></p>
-      <p class="row" style="margin-top:16px"><button class="alt" id="phx" type="button">Plus tard</button><button id="phs" type="button">Recevoir le code</button></p>`;
-    q('#phx').onclick = close; q('#phs').onclick = send; q('#phn').onkeydown = ev => { if (ev.key === 'Enter') send(); };
-    q('#phn').focus();
-  };
-  const step2 = () => {
-    q('#phb').innerHTML = `<h2 style="margin-top:0">Entre le code</h2>
-      <p class="mute" style="margin-top:0">Un SMS avec un code à 6 chiffres vient d’être envoyé au <b>${esc(maskPhone(num))}</b>.</p>
-      <label for="phc">Code reçu par SMS</label><input id="phc" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" placeholder="123456" style="text-align:center;font-size:26px;font-weight:700;letter-spacing:.35em">
-      <p id="phe" class="err" role="alert" hidden></p>
-      <p class="row" style="margin-top:16px"><button class="alt" id="phb2" type="button">Changer de numéro</button><button id="phv" type="button">Valider</button></p>
-      <p style="margin:12px 0 0"><button class="link" id="phr" type="button" style="padding-left:0" disabled></button></p>`;
-    q('#phb2').onclick = step1; q('#phv').onclick = verify; q('#phc').onkeydown = ev => { if (ev.key === 'Enter') verify(); };
-    q('#phc').focus();
-    let left = 30; const r = q('#phr'), paint = () => { r.disabled = left > 0; r.textContent = left > 0 ? 'Renvoyer le code (' + left + ' s)' : 'Renvoyer le code'; };
-    paint(); clearInterval(tick); tick = setInterval(() => { left--; if (left <= 0) clearInterval(tick); if (document.body.contains(el)) paint(); }, 1000);
-    r.onclick = send;
-  };
-  async function send() {
-    const inp = q('#phn'); if (inp) num = inp.value.trim();
-    const e164 = toE164(num);
-    if (!e164) return err(PHERR[num ? 'auth/invalid-phone-number' : 'auth/missing-phone-number']);
-    const b = q('#phs') || q('#phr'); if (b) b.disabled = true; err('');
-    try {
-      clearRv(); rv = new firebase.auth.RecaptchaVerifier(q('#phrc'), {size: 'invisible'});
-      conf = await user.linkWithPhoneNumber(e164, rv);
-      num = e164; step2();
-    } catch (e) {
-      clearRv(); if (e && e.code === 'auth/provider-already-linked') return done();
-      if (b && document.body.contains(b)) b.disabled = false; err(msg(e));
-    }
-  }
-  async function verify() {
-    const code = (q('#phc').value || '').replace(/\D/g, ''); if (code.length !== 6) return err(PHERR['auth/invalid-verification-code']);
-    const b = q('#phv'); b.disabled = true; err('');
-    try { await conf.confirm(code); await done(); }
-    catch (e) { b.disabled = false; err(msg(e)); }
-  }
-  async function done() {
-    try { user = auth.currentUser || user; await user.getIdToken(true); } catch (e) {}   // le jeton reçoit alors la mention « numéro vérifié » lue par les règles Firestore
-    clearInterval(tick); clearRv();
-    q('#phb').innerHTML = `<div style="text-align:center;padding:10px 0"><div class="fin card" style="margin:0 0 12px">Numéro vérifié ✓</div><p class="mute" style="margin:0 0 16px">Tu peux maintenant publier sur le social et proposer des séances.</p><button id="phok" type="button" style="width:100%">Super !</button></div>`;
-    q('#phok').onclick = () => { close(); try { nav(); } catch (e) {} opts.onDone && opts.onDone(); };
-  }
-  step1();
+  el.querySelector('#wok').onclick = close;
+  t = waitTick(el, () => { close(); then && then(); });
 }
-function phoneGate(reason, then) { if (phoneOk()) return true; phoneModal({reason, onDone: then}); return false; }
-const phoneCard = reason => `<div class="card"><b>Vérifie ton numéro de téléphone</b><p class="mute" style="margin:6px 0 14px">Pour ${esc(reason)}, confirme ton numéro de mobile avec un code reçu par SMS. Ça prend 30 secondes et protège la communauté contre les faux comptes.</p><button id="phgo" type="button">Vérifier mon numéro</button></div>`;
-async function phonePage() {
-  const ok = !!user.phoneNumber;
-  app.innerHTML = `<p style="margin:0"><a class="link" href="#/plus" style="padding-left:0">‹ Compte</a></p><h1 style="margin-top:6px">Numéro de téléphone</h1>
-    ${ok ? `<div class="card fin" style="text-align:left">Numéro vérifié ✓ <span class="mute" style="font-weight:500">· ${esc(maskPhone(user.phoneNumber))}</span></div>` : phoneCard('débloquer les fonctions ci-dessous')}
+function waitGate(reason, then) { if (waitOk()) return true; waitModal(reason, then); return false; }
+async function waitPage() {
+  const left = waitLeft();
+  app.innerHTML = `<p style="margin:0"><a class="link" href="#/plus" style="padding-left:0">‹ Compte</a></p><h1 style="margin-top:6px">Publication</h1>
+    ${left > 0 ? waitCard('publier et proposer des séances') : '<div class="card fin" style="text-align:left">Tu peux publier et proposer des séances ✓</div>'}
     <h2>Ce que ça débloque</h2>
     <div class="card"><b>Publier sur le social</b><p class="mute" style="margin:4px 0 0">Poste tes photos de séance et partage-les avec la communauté.</p></div>
     <div class="card"><b>Proposer des séances</b><p class="mute" style="margin:4px 0 0">Envoie tes séances : si elles sont acceptées, elles rejoignent le calendrier avec ton nom.</p></div>
-    <p class="mute" style="font-size:14px">Un numéro ne peut être associé qu’à un seul compte. Il n’est pas affiché aux autres membres.${isAdmin && !ok ? ' En tant qu’administrateur, tu es dispensé de cette vérification.' : ''}</p>`;
-  if (!ok) $('#phgo').onclick = () => phoneModal({onDone: phonePage});
+    <p class="mute" style="font-size:14px">Les nouveaux comptes attendent 24 h avant de pouvoir publier.${isAdmin ? ' En tant qu’administrateur, tu es dispensé de cette attente.' : ''}</p>`;
+  if (left > 0) waitTick(app, waitPage);
 }
 
 /* ====== WeakGym : onboarding, notifications, préférences ====== */
