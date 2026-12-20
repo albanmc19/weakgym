@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com https://apis.google.com https://cdn.jsdelivr.net https://*.googlesyndication.com https://*.googleadservices.com https://www.googletagservices.com https://*.adtrafficquality.google https://*.doubleclick.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.workers.dev https://cdn.jsdelivr.net https://api.spotify.com https://accounts.spotify.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://*.googlesyndication.com https://*.adtrafficquality.google https://*.doubleclick.net https://*.google.com https://*.googleadservices.com; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://open.spotify.com https://*.firebaseapp.com https://accounts.google.com https://apis.google.com https://*.doubleclick.net https://*.googlesyndication.com https://*.adtrafficquality.google https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com https://apis.google.com https://www.google.com https://www.recaptcha.net https://cdn.jsdelivr.net https://*.googlesyndication.com https://*.googleadservices.com https://www.googletagservices.com https://*.adtrafficquality.google https://*.doubleclick.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.workers.dev https://cdn.jsdelivr.net https://api.spotify.com https://accounts.spotify.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://*.googlesyndication.com https://*.adtrafficquality.google https://*.doubleclick.net https://*.google.com https://www.recaptcha.net https://*.googleadservices.com; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://open.spotify.com https://*.firebaseapp.com https://accounts.google.com https://apis.google.com https://*.doubleclick.net https://*.googlesyndication.com https://*.adtrafficquality.google https://www.google.com https://www.recaptcha.net; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>if(self!==top){document.documentElement.style.display='none';try{top.location=self.location}catch(e){}}</script>
 <meta name="theme-color" content="#f2f4f9" media="(prefers-color-scheme: light)">
@@ -720,6 +720,7 @@ Object.assign(ICO, {   // icônes de la page Compte
   m_propose: '<rect x="5" y="3.5" width="14" height="17.5" rx="2"/><path d="M9 3.5h6v3H9zM12 10.5v6M9 13.5h6"/>',
   m_privacy: '<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
   m_cookie: '<path d="M12 2.5a9.5 9.5 0 1 0 9.5 9.5 4 4 0 0 1-4.5-4.5 4 4 0 0 1-5-5z"/><path d="M8.5 11.5h.01M12 16h.01M15.5 14h.01M9 7.5h.01"/>',
+  m_phone: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
   m_pulse: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
   m_check: '<path d="M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>',
   m_sliders: '<path d="M3 7h9M16 7h5M3 17h5M12 17h9"/><circle cx="14" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
@@ -1064,6 +1065,7 @@ async function plusPage() {
     row('#/profil', 'm_profil', 'g0', 'Mon profil', 'Photo, abonnés, statut'),
     row('#/poids', 'm_poids', 'g1', 'Mon poids', 'Suivi de ton poids'),
     row('#/assistance', 'm_aide', 'g2', isAdmin ? 'Tickets d’assistance' : 'Assistance', isAdmin ? 'Les demandes des membres' : 'Un problème ? Ouvre un ticket', unread || ''),
+    row('#/telephone', 'm_phone', user.phoneNumber ? 'g1' : 'g5', user.phoneNumber ? 'Numéro vérifié' : 'Vérifier mon numéro', user.phoneNumber ? esc(maskPhone(user.phoneNumber)) : 'Pour publier sur le social et proposer des séances', user.phoneNumber ? '' : '!'),
     row('#/nouveautes', 'm_news', 'g3', 'Nouveautés', window.wgNews ? 'Dernière mise à jour · ' + wgNews.label : 'Les changements de l’appli')
   )}
   ${list(
@@ -1447,6 +1449,7 @@ async function route() {
     if (page === 'musique') return await musicPage();
     if (page === 'classe') return await classePage();
     if (page === 'plus') return await plusPage();
+    if (page === 'telephone') return await phonePage();
     if (page === 'calendrier') return await calendarPage();
     if (page === 'activite' && isAdmin) return await activityPage(id);
     if (page === 'inscrits' && isAdmin) return await usersPage();
@@ -2137,6 +2140,7 @@ const exList = a => `<ol style="margin:10px 0 0;padding-left:22px">${propEx(a).m
 const permMsg = e => e && e.code === 'permission-denied' ? 'Accès refusé : ajoute les règles Firestore pour les collections « proposals » et « announcements ».' : (e && e.message) || 'Erreur';
 
 async function proposePage(id) {
+  if (!phoneOk()) { app.innerHTML = '<h1>Proposer une séance</h1>' + phoneCard('proposer une séance'); $('#phgo').onclick = () => phoneModal({reason: 'proposer une séance', onDone: () => proposePage(id)}); return; }
   if (id) return proposalForm(id === 'new' ? null : id);
   app.innerHTML = `<h1>Proposer une séance</h1><p class="mute">Crée ta séance et envoie-la : si elle est acceptée, elle rejoint le calendrier avec ton nom.</p><p class="row"><a class="btn" href="#/proposer/new">+ Nouvelle proposition</a></p><div id="pl"><p class="mute">Chargement…</p></div>`;
   let list;
@@ -2193,6 +2197,7 @@ async function proposalForm(id) {
       $('#sv').disabled = true;
       const data = {title: s.title.trim().slice(0, 100), exercises: ex, name: (myProf.name || nm(user)).slice(0, 60), status: 'pending', updatedAt: Date.now()};
       try {
+        if (!phoneOk()) throw new Error('Vérifie ton numéro de téléphone (Compte › Vérifier mon numéro) pour proposer une séance.');
         if (id) await PROP().doc(id).update({...data, cat: cat || firebase.firestore.FieldValue.delete(), reason: firebase.firestore.FieldValue.delete()});
         else {
           if ((await PROP().where('uid', '==', user.uid).where('status', '==', 'pending').get()).size >= 10) throw new Error('Tu as déjà 10 propositions en attente : attends qu’elles soient traitées.');
@@ -2920,6 +2925,115 @@ async function devCheck(uid) {
   const id = devId(); if (!id) return 'ok';
   try { const r = db.collection('devices').doc(id), d = await r.get(); if (d.exists) return d.data().uid === uid ? 'ok' : 'other'; await r.set({uid, at: Date.now()}); return 'ok'; }
   catch (e) { return 'ok'; }
+}
+
+// ====== Vérification du numéro de téléphone (code par SMS, lié au compte Firebase) ======
+// Un numéro vérifié débloque : publier sur le social, proposer des séances. L'administrateur en est dispensé.
+// Le numéro reste dans Firebase Authentication : il n'est ni copié dans la base ni montré aux autres membres.
+// La vraie protection est côté serveur : les règles Firestore testent « request.auth.token.phone_number » (voir firestore-telephone.rules.txt).
+const phoneOk = () => !!user && (isAdmin || !!user.phoneNumber);
+const toE164 = raw => {
+  let t = String(raw || '').replace(/[\s.\-()]/g, '');
+  if (t.startsWith('00')) t = '+' + t.slice(2);
+  if (/^0[1-9]\d{8}$/.test(t)) t = '+33' + t.slice(1);   // numéro français : 06 12 34 56 78 → +33612345678
+  return /^\+[1-9]\d{7,14}$/.test(t) ? t : '';
+};
+const maskPhone = n => { n = String(n || ''); return n.length > 6 ? n.slice(0, 3) + ' ' + '•'.repeat(n.length - 5) + ' ' + n.slice(-2) : n; };
+const PHERR = {
+  'auth/invalid-phone-number': 'Numéro invalide. Exemple : 06 12 34 56 78.',
+  'auth/missing-phone-number': 'Saisis ton numéro de téléphone.',
+  'auth/invalid-verification-code': 'Code incorrect. Vérifie le SMS et réessaie.',
+  'auth/missing-verification-code': 'Saisis le code reçu par SMS.',
+  'auth/code-expired': 'Ce code a expiré. Demande-en un nouveau.',
+  'auth/session-expired': 'Ce code a expiré. Demande-en un nouveau.',
+  'auth/credential-already-in-use': 'Ce numéro est déjà associé à un autre compte WeakGym.',
+  'auth/account-exists-with-different-credential': 'Ce numéro est déjà associé à un autre compte WeakGym.',
+  'auth/too-many-requests': 'Trop d’essais. Attends quelques minutes puis réessaie.',
+  'auth/quota-exceeded': 'Trop de SMS envoyés pour le moment. Réessaie plus tard.',
+  'auth/captcha-check-failed': 'La vérification anti-robot a échoué. Réessaie.',
+  'auth/network-request-failed': 'Réseau indisponible. Réessaie.',
+  'auth/operation-not-allowed': 'La vérification par SMS n’est pas encore activée (Firebase › Authentication › Méthode de connexion › Téléphone).',
+  'auth/billing-not-enabled': 'La vérification par SMS demande le forfait Blaze de Firebase.',
+  'auth/unauthorized-domain': 'Ce site n’est pas dans les domaines autorisés de Firebase (Authentication › Paramètres).',
+  'auth/requires-recent-login': 'Reconnecte-toi puis réessaie.'
+};
+function phoneModal(opts = {}) {
+  if (!user) return;
+  if (user.phoneNumber) { opts.onDone && opts.onDone(); return; }
+  const el = document.createElement('div'); el.className = 'modal';
+  el.innerHTML = '<div class="sheet" role="dialog" aria-label="Vérifier mon numéro"><div id="phb"></div><div id="phrc"></div></div>';
+  document.body.appendChild(el);
+  const q = x => el.querySelector(x);
+  let rv = null, conf = null, num = '', tick = 0;
+  const clearRv = () => { try { rv && rv.clear(); } catch (e) {} rv = null; };
+  const close = () => { clearInterval(tick); clearRv(); document.removeEventListener('keydown', kd); el.remove(); };
+  const kd = ev => { if (ev.key === 'Escape') close(); };
+  document.addEventListener('keydown', kd);
+  el.onclick = ev => { if (ev.target === el) close(); };
+  const err = t => { const e = q('#phe'); if (e) { e.textContent = t || ''; e.hidden = !t; } };
+  const msg = e => PHERR[e && e.code] || (e && e.message) || 'Erreur';
+  const step1 = () => {
+    clearInterval(tick);
+    q('#phb').innerHTML = `<h2 style="margin-top:0">Vérifie ton numéro</h2>
+      <p class="mute" style="margin-top:0">${opts.reason ? 'Pour ' + esc(opts.reason) + ', c' : 'C'}onfirme ton numéro de mobile. Tu reçois un code par SMS. Ton numéro n’est pas affiché aux autres membres.</p>
+      <label for="phn">Numéro de mobile</label><input id="phn" type="tel" inputmode="tel" autocomplete="tel" placeholder="06 12 34 56 78 ou +33 6 12 34 56 78" value="${esc(num)}">
+      <p id="phe" class="err" role="alert" hidden></p>
+      <p class="row" style="margin-top:16px"><button class="alt" id="phx" type="button">Plus tard</button><button id="phs" type="button">Recevoir le code</button></p>`;
+    q('#phx').onclick = close; q('#phs').onclick = send; q('#phn').onkeydown = ev => { if (ev.key === 'Enter') send(); };
+    q('#phn').focus();
+  };
+  const step2 = () => {
+    q('#phb').innerHTML = `<h2 style="margin-top:0">Entre le code</h2>
+      <p class="mute" style="margin-top:0">Un SMS avec un code à 6 chiffres vient d’être envoyé au <b>${esc(maskPhone(num))}</b>.</p>
+      <label for="phc">Code reçu par SMS</label><input id="phc" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" placeholder="123456" style="text-align:center;font-size:26px;font-weight:700;letter-spacing:.35em">
+      <p id="phe" class="err" role="alert" hidden></p>
+      <p class="row" style="margin-top:16px"><button class="alt" id="phb2" type="button">Changer de numéro</button><button id="phv" type="button">Valider</button></p>
+      <p style="margin:12px 0 0"><button class="link" id="phr" type="button" style="padding-left:0" disabled></button></p>`;
+    q('#phb2').onclick = step1; q('#phv').onclick = verify; q('#phc').onkeydown = ev => { if (ev.key === 'Enter') verify(); };
+    q('#phc').focus();
+    let left = 30; const r = q('#phr'), paint = () => { r.disabled = left > 0; r.textContent = left > 0 ? 'Renvoyer le code (' + left + ' s)' : 'Renvoyer le code'; };
+    paint(); clearInterval(tick); tick = setInterval(() => { left--; if (left <= 0) clearInterval(tick); if (document.body.contains(el)) paint(); }, 1000);
+    r.onclick = send;
+  };
+  async function send() {
+    const inp = q('#phn'); if (inp) num = inp.value.trim();
+    const e164 = toE164(num);
+    if (!e164) return err(PHERR[num ? 'auth/invalid-phone-number' : 'auth/missing-phone-number']);
+    const b = q('#phs') || q('#phr'); if (b) b.disabled = true; err('');
+    try {
+      clearRv(); rv = new firebase.auth.RecaptchaVerifier(q('#phrc'), {size: 'invisible'});
+      conf = await user.linkWithPhoneNumber(e164, rv);
+      num = e164; step2();
+    } catch (e) {
+      clearRv(); if (e && e.code === 'auth/provider-already-linked') return done();
+      if (b && document.body.contains(b)) b.disabled = false; err(msg(e));
+    }
+  }
+  async function verify() {
+    const code = (q('#phc').value || '').replace(/\D/g, ''); if (code.length !== 6) return err(PHERR['auth/invalid-verification-code']);
+    const b = q('#phv'); b.disabled = true; err('');
+    try { await conf.confirm(code); await done(); }
+    catch (e) { b.disabled = false; err(msg(e)); }
+  }
+  async function done() {
+    try { user = auth.currentUser || user; await user.getIdToken(true); } catch (e) {}   // le jeton reçoit alors la mention « numéro vérifié » lue par les règles Firestore
+    clearInterval(tick); clearRv();
+    q('#phb').innerHTML = `<div style="text-align:center;padding:10px 0"><div class="fin card" style="margin:0 0 12px">Numéro vérifié ✓</div><p class="mute" style="margin:0 0 16px">Tu peux maintenant publier sur le social et proposer des séances.</p><button id="phok" type="button" style="width:100%">Super !</button></div>`;
+    q('#phok').onclick = () => { close(); try { nav(); } catch (e) {} opts.onDone && opts.onDone(); };
+  }
+  step1();
+}
+function phoneGate(reason, then) { if (phoneOk()) return true; phoneModal({reason, onDone: then}); return false; }
+const phoneCard = reason => `<div class="card"><b>Vérifie ton numéro de téléphone</b><p class="mute" style="margin:6px 0 14px">Pour ${esc(reason)}, confirme ton numéro de mobile avec un code reçu par SMS. Ça prend 30 secondes et protège la communauté contre les faux comptes.</p><button id="phgo" type="button">Vérifier mon numéro</button></div>`;
+async function phonePage() {
+  const ok = !!user.phoneNumber;
+  app.innerHTML = `<p style="margin:0"><a class="link" href="#/plus" style="padding-left:0">‹ Compte</a></p><h1 style="margin-top:6px">Numéro de téléphone</h1>
+    ${ok ? `<div class="card fin" style="text-align:left">Numéro vérifié ✓ <span class="mute" style="font-weight:500">· ${esc(maskPhone(user.phoneNumber))}</span></div>` : phoneCard('débloquer les fonctions ci-dessous')}
+    <h2>Ce que ça débloque</h2>
+    <div class="card"><b>Publier sur le social</b><p class="mute" style="margin:4px 0 0">Poste tes photos de séance et partage-les avec la communauté.</p></div>
+    <div class="card"><b>Proposer des séances</b><p class="mute" style="margin:4px 0 0">Envoie tes séances : si elles sont acceptées, elles rejoignent le calendrier avec ton nom.</p></div>
+    <p class="mute" style="font-size:14px">Un numéro ne peut être associé qu’à un seul compte. Il n’est pas affiché aux autres membres.${isAdmin && !ok ? ' En tant qu’administrateur, tu es dispensé de cette vérification.' : ''}</p>`;
+  if (!ok) $('#phgo').onclick = () => phoneModal({onDone: phonePage});
 }
 
 /* ====== WeakGym : onboarding, notifications, préférences ====== */
