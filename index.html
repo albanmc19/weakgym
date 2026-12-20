@@ -689,7 +689,7 @@ auth.onAuthStateChanged(async u => {
   $('#out').hidden = !user; try { WG.picker(!user); } catch (e) {} watchMsgs(); try { window.watchSocialPosts && watchSocialPosts(); } catch (e) {}
   if (user && myProf.onboarded === undefined && myProf.seen === undefined && !myProf.name) myProf.onboarded = false;
   const refId = user && myProf.seen === undefined && !myProf.name && !myProf.refBy && refGet() !== user.uid ? refGet() : '';   // nouveau compte arrivé via un lien de parrainage
-  if (user) db.collection('users').doc(user.uid).set({name: myProf.name || nm(user), email: user.email, seen: Date.now(), ...(myProf.joined ? {} : {joined: Date.parse(u.metadata && u.metadata.creationTime) || Date.now()}), ...(refId ? {refBy: refId} : {}), ...(fresh ? {createdAt: firebase.firestore.FieldValue.serverTimestamp()} : {})}, {merge: true}).then(() => { if (refId) { try { localStorage.removeItem(REFKEY); } catch (e) {} } return myProf.onboarded === false ? db.collection('users').doc(user.uid).set({onboarded: false}, {merge: true}) : null; }).then(() => fresh ? db.collection('users').doc(user.uid).get().then(d => { if (d.exists && d.data().createdAt) myProf.createdAt = d.data().createdAt; }) : null).catch(() => {});
+  if (user) db.collection('users').doc(user.uid).set({name: myProf.name || nm(user), email: user.email, seen: Date.now(), ...(myProf.joined ? {} : {joined: Date.parse(u.metadata && u.metadata.creationTime) || Date.now()}), ...(refId ? {refBy: refId} : {})}, {merge: true}).then(() => { if (refId) { try { localStorage.removeItem(REFKEY); } catch (e) {} } return myProf.onboarded === false ? db.collection('users').doc(user.uid).set({onboarded: false}, {merge: true}) : null; }).catch(() => {});
   beatSync(); setWho(); Promise.resolve(route()).catch(() => {}).then(hideSplash); notifCheck(); try { annStart(); loginNotifCheck(); } catch (e) {} try { window.wgPush && wgPush.sync(); } catch (e) {}
 });
 $('#out').onclick = () => { bye(); stopRest(); auth.signOut(); };
@@ -1065,7 +1065,6 @@ async function plusPage() {
     row('#/profil', 'm_profil', 'g0', 'Mon profil', 'Photo, abonnés, statut'),
     row('#/poids', 'm_poids', 'g1', 'Mon poids', 'Suivi de ton poids'),
     row('#/assistance', 'm_aide', 'g2', isAdmin ? 'Tickets d’assistance' : 'Assistance', isAdmin ? 'Les demandes des membres' : 'Un problème ? Ouvre un ticket', unread || ''),
-    w24Left() > 0 ? row('#/attente', 'm_news', 'g5', 'Publication dans ' + w24Fmt(w24Left()).replace(/ \d+ s$/, ''), 'Les nouveaux comptes attendent 24 h avant de publier', '⏳') : '',
     row('#/nouveautes', 'm_news', 'g3', 'Nouveautés', window.wgNews ? 'Dernière mise à jour · ' + wgNews.label : 'Les changements de l’appli')
   )}
   ${list(
@@ -1449,7 +1448,6 @@ async function route() {
     if (page === 'musique') return await musicPage();
     if (page === 'classe') return await classePage();
     if (page === 'plus') return await plusPage();
-    if (page === 'attente') return await w24Page();
     if (page === 'calendrier') return await calendarPage();
     if (page === 'activite' && isAdmin) return await activityPage(id);
     if (page === 'inscrits' && isAdmin) return await usersPage();
@@ -2140,7 +2138,6 @@ const exList = a => `<ol style="margin:10px 0 0;padding-left:22px">${propEx(a).m
 const permMsg = e => e && e.code === 'permission-denied' ? 'Accès refusé : ajoute les règles Firestore pour les collections « proposals » et « announcements ».' : (e && e.message) || 'Erreur';
 
 async function proposePage(id) {
-  if (!w24Ok()) { app.innerHTML = '<h1>Proposer une séance</h1>' + w24Card('proposer une séance'); w24Tick(app, () => proposePage(id)); return; }
   if (id) return proposalForm(id === 'new' ? null : id);
   app.innerHTML = `<h1>Proposer une séance</h1><p class="mute">Crée ta séance et envoie-la : si elle est acceptée, elle rejoint le calendrier avec ton nom.</p><p class="row"><a class="btn" href="#/proposer/new">+ Nouvelle proposition</a></p><div id="pl"><p class="mute">Chargement…</p></div>`;
   let list;
@@ -2197,7 +2194,6 @@ async function proposalForm(id) {
       $('#sv').disabled = true;
       const data = {title: s.title.trim().slice(0, 100), exercises: ex, name: (myProf.name || nm(user)).slice(0, 60), status: 'pending', updatedAt: Date.now()};
       try {
-        if (!w24Ok()) throw new Error('Ton compte doit avoir plus de 24 h pour proposer une séance (reste ' + w24Fmt(w24Left()) + ').');
         if (id) await PROP().doc(id).update({...data, cat: cat || firebase.firestore.FieldValue.delete(), reason: firebase.firestore.FieldValue.delete()});
         else {
           if ((await PROP().where('uid', '==', user.uid).where('status', '==', 'pending').get()).size >= 10) throw new Error('Tu as déjà 10 propositions en attente : attends qu’elles soient traitées.');
@@ -2925,50 +2921,6 @@ async function devCheck(uid) {
   const id = devId(); if (!id) return 'ok';
   try { const r = db.collection('devices').doc(id), d = await r.get(); if (d.exists) return d.data().uid === uid ? 'ok' : 'other'; await r.set({uid, at: Date.now()}); return 'ok'; }
   catch (e) { return 'ok'; }
-}
-
-// ====== Attente de 24 h avant de publier / proposer une séance ======
-// Un compte neuf doit avoir 24 h d'ancienneté pour publier sur le social et proposer des séances (l'administrateur en est dispensé).
-// La date de création (users/<uid>.createdAt) est écrite avec l'heure du SERVEUR à la première connexion et n'est plus modifiable :
-// la vraie protection est côté serveur (règles Firestore, fonction w24Ok). Les comptes créés avant cette mise à jour n'ont pas ce champ : ils ne sont pas concernés.
-const W24_MS = 24 * 3600 * 1000;
-const w24Created = () => { const c = myProf && myProf.createdAt; return c ? (typeof c.toMillis === 'function' ? c.toMillis() : (+c || 0)) : 0; };
-const w24Left = () => (!user || isAdmin || !w24Created()) ? 0 : Math.max(0, w24Created() + W24_MS + 30000 - Date.now());   // +30 s de marge (horloge du téléphone)
-const w24Ok = () => !!user && w24Left() === 0;
-const w24Fmt = ms => { const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h + ' h ' + String(m).padStart(2, '0') + ' min ' + String(x).padStart(2, '0') + ' s'; };
-/* met à jour le compte à rebours (#wcd) chaque seconde ; s'arrête tout seul quand l'élément disparaît ; appelle onDone à zéro */
-function w24Tick(root, onDone) {
-  const paint = () => { const e = root.querySelector('#wcd'); if (e) e.textContent = w24Fmt(w24Left()); return !!e; };
-  paint();
-  const t = setInterval(() => {
-    if (!paint()) return clearInterval(t);
-    if (w24Left() <= 0) { clearInterval(t); onDone && onDone(); }
-  }, 1000);
-  return t;
-}
-const w24Card = reason => `<div class="card"><b>Encore un peu de patience ⏳</b><p class="mute" style="margin:6px 0 12px">Pour ${esc(reason)}, ton compte doit avoir plus de 24 h. Ça protège la communauté contre les faux comptes.</p><div style="text-align:center"><span class="mute" style="font-size:13px">Disponible dans</span><div id="wcd" style="font-size:28px;font-weight:800;margin-top:4px"></div></div></div>`;
-function w24Modal(reason, then) {
-  const el = document.createElement('div'); el.className = 'modal';
-  el.innerHTML = `<div class="sheet" role="dialog" aria-label="Compte trop récent"><h2 style="margin-top:0">Encore un peu de patience ⏳</h2><p class="mute" style="margin-top:0">Pour ${esc(reason)}, ton compte doit avoir plus de 24 h. Ça protège la communauté contre les faux comptes.</p><div class="card fin" style="text-align:center;margin:12px 0"><span class="mute" style="font-size:13px">Disponible dans</span><div id="wcd" style="font-size:28px;font-weight:800;margin-top:4px"></div></div><button id="wok" type="button" style="width:100%">Compris</button></div>`;
-  document.body.appendChild(el);
-  let t = 0;
-  const close = () => { clearInterval(t); document.removeEventListener('keydown', kd); el.remove(); };
-  const kd = ev => { if (ev.key === 'Escape') close(); };
-  document.addEventListener('keydown', kd);
-  el.onclick = ev => { if (ev.target === el) close(); };
-  el.querySelector('#wok').onclick = close;
-  t = w24Tick(el, () => { close(); then && then(); });
-}
-function w24Gate(reason, then) { if (w24Ok()) return true; w24Modal(reason, then); return false; }
-async function w24Page() {
-  const left = w24Left();
-  app.innerHTML = `<p style="margin:0"><a class="link" href="#/plus" style="padding-left:0">‹ Compte</a></p><h1 style="margin-top:6px">Publication</h1>
-    ${left > 0 ? w24Card('publier et proposer des séances') : '<div class="card fin" style="text-align:left">Tu peux publier et proposer des séances ✓</div>'}
-    <h2>Ce que ça débloque</h2>
-    <div class="card"><b>Publier sur le social</b><p class="mute" style="margin:4px 0 0">Poste tes photos de séance et partage-les avec la communauté.</p></div>
-    <div class="card"><b>Proposer des séances</b><p class="mute" style="margin:4px 0 0">Envoie tes séances : si elles sont acceptées, elles rejoignent le calendrier avec ton nom.</p></div>
-    <p class="mute" style="font-size:14px">Les nouveaux comptes attendent 24 h avant de pouvoir publier.${isAdmin ? ' En tant qu’administrateur, tu es dispensé de cette attente.' : ''}</p>`;
-  if (left > 0) w24Tick(app, w24Page);
 }
 
 /* ====== WeakGym : onboarding, notifications, préférences ====== */
