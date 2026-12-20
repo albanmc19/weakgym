@@ -1,4 +1,4 @@
-/* WeakGym — Social : fil de photos, j'aime (privés si voulu), profils, recherche de membres.
+=/* WeakGym — Social : fil de photos, j'aime (privés si voulu), profils, recherche de membres.
    Fichier à part, chargé par index.html. Il s'appuie sur les variables globales du site
    (user, db, app, $, esc, av, allUsers, memRow, wireFollow…) et remplace profilePage / membersPage. */
 (() => {
@@ -247,6 +247,7 @@ function sheet(html, cls = '') {
 }
 
 function composeModal(done) {
+  if (window.phoneGate && !phoneGate('publier sur le social', () => composeModal(done))) return;   // numéro de téléphone vérifié requis (l'admin en est dispensé)
   const m = sheet(`<h2 style="margin-top:0">Nouvelle publication</h2>
     <input id="cf" type="file" accept="image/*" aria-label="Photo">
     <img id="cp" class="cmp-p" alt="" hidden>
