@@ -20,16 +20,6 @@
 const UPDATES = [
   {
     date: '2026-12-20',
-    title: 'Attente de 24 h avant de publier',
-    items: [
-      ['Social', 'Les nouveaux comptes peuvent publier sur le social 24 h après leur inscription.'],
-      ['Séances', 'Même délai pour proposer des séances pour le calendrier.'],
-      ['Compte', 'Un compte à rebours t’indique le temps restant (Compte › Publication).'],
-      ['Sécurité', 'Ça protège la communauté contre les faux comptes, sans demander ton numéro. Les membres déjà inscrits ne sont pas concernés.']
-    ]
-  },
-  {
-    date: '2026-12-20',
     title: 'Fiche en pop-up et charges plus simples',
     items: [
       ['Séance', 'Le bouton « Fiche » ouvre maintenant l’exercice en pop-up : tu vois la vidéo et les explications sans quitter ta séance.'],
