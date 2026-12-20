@@ -575,6 +575,11 @@ body.onb nav,body.onb #me{display:none!important}
 }
 
 /* Validation série par série + lien vers la fiche de l'exercice */
+
+.stp{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;font-weight:600;color:var(--mute)}
+.stp button{min-height:0;padding:5px 11px;font-size:13px;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:99px}
+.stp button.on{background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc);border-color:var(--acc)}
+button.xinfo{border:0;cursor:pointer;font-family:inherit;min-height:0}
 .str .sck{flex:none;width:44px;min-height:44px;padding:0;border-radius:50%;background:var(--soft);color:var(--mute);border:2px solid var(--line);font-size:16px;font-weight:700;display:grid;place-content:center;transition:background .15s,border-color .15s,color .15s}
 .str .sck:hover:not(:disabled){filter:none;border-color:var(--ok);color:var(--ink)}
 .str .sck.on{background:var(--ok);border-color:var(--ok);color:transparent;position:relative}
@@ -1557,9 +1562,9 @@ function exCatalog() {
   if (exCat) return exCat;
   return exCat = (async () => {
     let l = [], ok = true;
-    try { l = (await db.collection('exercises').get()).docs.map(d => ({id: d.id, name: d.data().name || '', cat: d.data().cat || ''})).filter(x => x.name && CATN[x.cat]); } catch (e) { ok = false; }
+    try { l = (await db.collection('exercises').get()).docs.map(d => ({id: d.id, ...d.data(), name: d.data().name || '', cat: d.data().cat || ''})).filter(x => x.name && CATN[x.cat]); } catch (e) { ok = false; }
     const have = new Set(l.map(x => slug(x.name)));
-    LIB.forEach(x => { if (!have.has(slug(x.n))) l.push({id: 'lib-' + slug(x.n), name: x.n, cat: x.c}); });
+    LIB.forEach(x => { if (!have.has(slug(x.n))) l.push(libEx(x)); });
     if (!ok) exCat = null;   // lecture échouée : on réessaiera la prochaine fois
     return l;
   })();
@@ -1570,6 +1575,40 @@ function findEx(cat, name) {
   if (!m) { const l = LIB.find(x => x.a.some(a => slug(a) === k)); if (l) m = cat.find(x => slug(x.name) === slug(l.n)); }
   if (!m) { const t = ' ' + nz(name) + ' '; let best = 0; cat.forEach(x => { const n = nz(x.name); if (n.length >= 6 && n.length > best && t.includes(' ' + n + ' ')) { best = n.length; m = x; } }); }   // « Développé couché barre » → « Développé couché »
   return m || null;
+}
+
+// ---- Fiche d'exercice en pop-up : on reste sur la séance ----
+function ficheModal(e) {
+  const g = Math.max(0, gOf(e.cat)), th = exImg(e) || thumb(e.video), hv = okUrl(e.video), el = document.createElement('div');
+  el.className = 'modal';
+  el.innerHTML = `<div class="sheet xf g${g}" role="dialog" aria-label="Fiche : ${esc(e.name)}">
+    <div class="xtop"><div><div class="xk">${esc((CATS[g] || {}).g || '')} · ${esc(CATN[e.cat] || '')}</div><h2 style="margin:2px 0 0">${esc(e.name)}</h2></div><button type="button" class="alt" id="fcx" style="flex:none" aria-label="Fermer">✕</button></div>
+    ${hv ? `<button class="xv" id="fcv" type="button" aria-label="Lire la vidéo" style="margin-top:14px">${th ? `<img src="${esc(th)}" alt="">` : ''}<span class="cxpl"></span></button>`
+      : th ? `<div class="xv st" style="margin-top:14px"><img src="${esc(th)}" alt=""></div>` : `<p style="margin:14px 0 0;font-size:14px"><a href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.name + ' technique tutoriel français')}" target="_blank" rel="noopener noreferrer" style="color:var(--gc);font-weight:600">Chercher une vidéo en français ↗</a></p>`}
+    <section id="fcp" hidden style="margin-top:16px"><div class="xpb"></div><p class="mute" style="font-size:13px;margin:6px 0 0">Touche l’image pour l’agrandir.</p></section>
+    ${e.desc ? `<div class="xtx" style="margin-top:16px;font-size:16px">${esc(e.desc)}</div>` : ''}
+    ${e.comment ? `<h2 style="font-size:17px;margin:18px 0 6px">Commentaire</h2><div class="xtx" style="font-size:16px">${esc(e.comment)}</div>` : ''}
+    ${!e.desc && !e.comment && !hv && !th ? '<p class="mute">Cet exercice n’a pas encore de détails.</p>' : ''}
+    <p class="row" style="margin-top:20px"><a class="link" href="#/exercices/${esc(e.cat)}/${esc(e.id)}" id="fcm" style="padding-left:0">Page complète ›</a><button type="button" id="fcc">Fermer</button></p></div>`;
+  document.body.appendChild(el);
+  const q = x => el.querySelector(x), kd = ev => { if (ev.key === 'Escape') close(); }, close = () => { el.remove(); document.removeEventListener('keydown', kd); };
+  document.addEventListener('keydown', kd);
+  el.onclick = ev => { if (ev.target === el) close(); };
+  q('#fcx').onclick = close; q('#fcc').onclick = close; q('#fcm').onclick = close;
+  const v = q('#fcv');
+  if (v) v.onclick = () => {
+    const i = vidInfo(e.video), src = i && i.yt ? `https://www.youtube-nocookie.com/embed/${i.yt}?autoplay=1&rel=0` : i && i.vi ? `https://player.vimeo.com/video/${i.vi}?autoplay=1` : '';
+    if (!src) return window.open(e.video, '_blank', 'noopener');
+    const f = document.createElement('iframe'), w = document.createElement('div');
+    f.src = src; f.title = e.name; f.allow = 'autoplay; fullscreen; picture-in-picture'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
+    w.className = 'xv'; w.appendChild(f); v.replaceWith(w);
+  };
+  if (!e.virtual) db.collection('exercisePages').doc(e.id).get().then(d => {
+    const u = d.exists ? d.data().img : '';
+    if (!/^data:image\/jpeg;base64,/.test(u || '') || !document.body.contains(el)) return;
+    const im = new Image(); im.alt = 'Fiche explicative : ' + e.name; im.src = u; im.onclick = () => lightbox(u);
+    q('#fcp .xpb').appendChild(im); q('#fcp').hidden = false;
+  }).catch(() => {});
 }
 
 async function viewSession(id, label) {
@@ -1599,8 +1638,11 @@ async function viewSession(id, label) {
     while (v.length < a.length) v.push(false); v.length = a.length; mine.sd[i] = v;
   });
   const fin = i => { mine.done[i] = !!(mine.sd[i] && mine.sd[i].length && mine.sd[i].every(Boolean)); };   // exercice fait = toutes ses séries validées
+  const stK = i => 'wg_step_' + slug(s.exercises[i].name), steps = {};   // pas des boutons + / − : mémorisé par exercice ; « Auto » = adapté à la charge
+  s.exercises.forEach((_, i) => { try { const v = parseFloat(localStorage.getItem(stK(i))); if ([0.5, 1, 2.5, 5].includes(v)) steps[i] = v; } catch (e) {} });
+  const stepFor = (i, w) => steps[i] != null ? steps[i] : w < 10 ? 1 : w < 40 ? 2.5 : 5;
   const xl = {};   // exercice de la séance -> lien vers sa fiche du catalogue
-  const paintLinks = () => app.querySelectorAll('[data-xl]').forEach(el => { const u = xl[el.dataset.xl]; el.innerHTML = u ? `<a class="xinfo" href="${esc(u)}" aria-label="Voir la fiche de l’exercice" title="Voir comment faire l’exercice">Fiche</a>` : ''; });
+  const paintLinks = () => app.querySelectorAll('[data-xl]').forEach(el => { const m = xl[el.dataset.xl]; if (!m) { el.innerHTML = ''; return; } el.innerHTML = '<button type="button" class="xinfo" aria-label="Voir la fiche de l’exercice" title="Voir comment faire l’exercice">Fiche</button>'; el.firstChild.onclick = () => ficheModal(m); });
   const rd = i => [...app.querySelectorAll(`[data-sw^="${i}:"]`)].map(x => x.value);
   const sync = i => { const sm = sumSets(mine.sets[i], uOf(s.exercises[i])); if (sm) mine.w[i] = sm; else delete mine.w[i]; };
   const upd = i => { mine.sets[i] = rd(i); sync(i); };
@@ -1634,7 +1676,7 @@ async function viewSession(id, label) {
       <div class="pills">${e.sets || e.reps ? `<span class="pill">${e.sets && e.reps ? esc(e.sets) + ' × ' + esc(e.reps) : e.sets ? esc(e.sets) + ' séries' : esc(e.reps) + ' reps'}</span>` : ''}${e.load ? `<span class="pill">Prévu : ${esc(e.load)}</span>` : ''}${parseRest(e.rest) ? `<button class="pill" data-rest="${i}" aria-label="Lancer le chrono de repos">Repos ${esc(e.rest)}</button>` : e.rest ? `<span class="pill">Repos ${esc(e.rest)}</span>` : ''}</div>
       ${e.notes ? `<p class="xnote">${esc(e.notes)}</p>` : ''}
       <div class="last" data-last="${i}"></div>
-      <div class="stw">${mine.sets[i].map((v, k) => `<div class="str"><button type="button" class="sck ${mine.sd[i][k] ? 'on' : ''}" data-sk="${i}:${k}" aria-pressed="${mine.sd[i][k] ? 'true' : 'false'}" aria-label="${mine.sd[i][k] ? 'Série ' + (k + 1) + ' validée, toucher pour annuler' : 'Valider la série ' + (k + 1)}">${k + 1}</button><button class="alt" data-sd="${i}:${k}:-${uOf(e) === 'min' ? 1 : 2.5}" aria-label="Moins ${uOf(e) === 'min' ? '1 minute' : '2,5 kg'}">−</button><input class="w" data-sw="${i}:${k}" inputmode="decimal" value="${esc(v)}" placeholder="${uOf(e)}" aria-label="${uOf(e) === 'min' ? 'Durée' : 'Charge'} de la série ${k + 1} pour ${esc(e.name)}"><span class="stu">${uOf(e)}</span><button class="alt" data-sd="${i}:${k}:${uOf(e) === 'min' ? 1 : 2.5}" aria-label="Plus ${uOf(e) === 'min' ? '1 minute' : '2,5 kg'}">+</button></div>`).join('')}
+      <div class="stw">${uOf(e) === 'min' ? '' : `<div class="stp" role="group" aria-label="Pas des boutons + et −"><span>Pas</span>${[['auto', 'Auto'], ['0.5', '0,5'], ['1', '1'], ['2.5', '2,5'], ['5', '5']].map(([v, t]) => `<button type="button" class="${(steps[i] == null ? 'auto' : String(steps[i])) === v ? 'on' : ''}" data-st="${i}:${v}">${t}</button>`).join('')}<span class="mute">kg</span></div>`}${mine.sets[i].map((v, k) => `<div class="str"><button type="button" class="sck ${mine.sd[i][k] ? 'on' : ''}" data-sk="${i}:${k}" aria-pressed="${mine.sd[i][k] ? 'true' : 'false'}" aria-label="${mine.sd[i][k] ? 'Série ' + (k + 1) + ' validée, toucher pour annuler' : 'Valider la série ' + (k + 1)}">${k + 1}</button><button class="alt" data-sd="${i}:${k}:-1" aria-label="Moins">−</button><input class="w" data-sw="${i}:${k}" inputmode="decimal" value="${esc(v)}" placeholder="${uOf(e)}" aria-label="${uOf(e) === 'min' ? 'Durée' : 'Charge'} de la série ${k + 1} pour ${esc(e.name)}"><span class="stu">${uOf(e)}</span><button class="alt" data-sd="${i}:${k}:1" aria-label="Plus">+</button></div>`).join('')}
         <div class="sta"><button class="alt" data-sadd="${i}">+ Série</button><button class="alt" data-srm="${i}" ${mine.sets[i].length <= 1 ? 'disabled' : ''}>− Série</button><button class="alt" data-scp="${i}">${uOf(e) === 'min' ? 'Même durée partout' : 'Même charge partout'}</button></div></div>
       ${okUrl(e.video) ? `<a class="vid" href="${esc(e.video)}" target="_blank" rel="noopener noreferrer">▶ Voir la vidéo</a>` : ''}</article>`).join('')}</div>
     <label for="note">Mon ressenti</label><textarea id="note" rows="3">${esc(mine.note)}</textarea>
@@ -1643,14 +1685,18 @@ async function viewSession(id, label) {
     app.querySelectorAll('input[type=checkbox]').forEach(c => c.onchange = () => { mine.done[c.dataset.i] = c.checked; mine.sd[c.dataset.i] = mine.sd[c.dataset.i].map(() => c.checked); if (c.checked) { const ex = s.exercises[c.dataset.i], r = parseRest(ex.rest); if (r) startRest(r, ex.name); } grab(); stash(); save(false); });
     app.querySelectorAll('[data-sw]').forEach(inp => inp.oninput = () => { upd(inp.dataset.sw.split(':')[0]); auto(); });
     app.querySelectorAll('[data-sd]').forEach(b => b.onclick = () => {
-      const [i, k, d] = b.dataset.sd.split(':'), inp = app.querySelector(`[data-sw="${i}:${k}"]`);
+      const [i, k, d] = b.dataset.sd.split(':'), inp = app.querySelector(`[data-sw="${i}:${k}"]`), min = uOf(s.exercises[i]) === 'min', dir = d.startsWith('-') ? -1 : 1;
       let base = parseLoad(inp.value);
-      if (base == null) {
+      if (base == null) {   // champ vide : le 1er appui met directement la charge de départ (série d'avant, sinon dernière fois, sinon charge prévue), sans ajouter de pas
         const prev = [...Array(+k).keys()].reverse().map(j => parseLoad(app.querySelector(`[data-sw="${i}:${j}"]`).value)).find(x => x != null);
-        base = prev != null ? prev : (parseLoad(inp.placeholder) ?? (parseLoad(s.exercises[i].load) || 0));
+        const start = prev != null ? prev : (parseLoad(inp.placeholder) ?? parseLoad(s.exercises[i].load));
+        if (start != null) { inp.value = fmtNum(start); upd(i); auto(); return; }
+        base = 0;
       }
-      inp.value = fmtNum(Math.max(0, Math.round((base + +d) * 100) / 100)); upd(i); auto();
+      const st = min ? 1 : stepFor(i, base);
+      inp.value = fmtNum(Math.max(0, Math.round((base + dir * st) * 100) / 100)); upd(i); auto();
     });
+    app.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { const [i, v] = b.dataset.st.split(':'); steps[i] = v === 'auto' ? null : +v; try { v === 'auto' ? localStorage.removeItem(stK(i)) : localStorage.setItem(stK(i), v); } catch (e) {} grab(); render(); });
     app.querySelectorAll('[data-sk]').forEach(b => b.onclick = () => {
       const [i, k] = b.dataset.sk.split(':').map(Number), ex = s.exercises[i], was = !!mine.done[i];
       grab(); mine.sd[i][k] = !mine.sd[i][k]; fin(i);
@@ -1688,7 +1734,7 @@ async function viewSession(id, label) {
     if (manual) { if ($('#ok')) $('#ok').textContent = 'Enregistré'; } else render();
   }
   render(); keepAwake();
-  exCatalog().then(cat => { s.exercises.forEach((e, i) => { const m = findEx(cat, e.name); if (m) xl[i] = '#/exercices/' + m.cat + '/' + m.id; }); paintLinks(); }).catch(() => {});
+  exCatalog().then(cat => { s.exercises.forEach((e, i) => { const m = findEx(cat, e.name); if (m) xl[i] = m; }); paintLinks(); }).catch(() => {});
   if (recovered) save(true).catch(() => {});   // saisies retrouvées après une fermeture : on les enregistre
 }
 
