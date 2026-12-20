@@ -247,7 +247,7 @@ function sheet(html, cls = '') {
 }
 
 function composeModal(done) {
-  if (window.phoneGate && !phoneGate('publier sur le social', () => composeModal(done))) return;   // numéro de téléphone vérifié requis (l'admin en est dispensé)
+  if (window.waitGate && !waitGate('publier sur le social', () => composeModal(done))) return;   // compte de plus de 24 h requis (l'admin en est dispensé)
   const m = sheet(`<h2 style="margin-top:0">Nouvelle publication</h2>
     <input id="cf" type="file" accept="image/*" aria-label="Photo">
     <img id="cp" class="cmp-p" alt="" hidden>
