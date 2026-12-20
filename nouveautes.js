@@ -20,12 +20,12 @@
 const UPDATES = [
   {
     date: '2026-12-20',
-    title: 'Vérification du numéro de téléphone',
+    title: 'Attente de 24 h avant de publier',
     items: [
-      ['Compte', 'Tu peux maintenant vérifier ton numéro de mobile avec un code reçu par SMS (Compte › Vérifier mon numéro). Il n’est pas affiché aux autres membres.'],
-      ['Social', 'Avec un numéro vérifié, tu peux publier tes photos sur le social.'],
-      ['Séances', 'Avec un numéro vérifié, tu peux aussi proposer tes séances pour le calendrier.'],
-      ['Sécurité', 'Un numéro ne peut être associé qu’à un seul compte : ça protège la communauté contre les faux comptes.']
+      ['Social', 'Les nouveaux comptes peuvent publier sur le social 24 h après leur inscription.'],
+      ['Séances', 'Même délai pour proposer des séances pour le calendrier.'],
+      ['Compte', 'Un compte à rebours t’indique le temps restant (Compte › Publication).'],
+      ['Sécurité', 'Ça protège la communauté contre les faux comptes, sans demander ton numéro. Les membres déjà inscrits ne sont pas concernés.']
     ]
   },
   {
