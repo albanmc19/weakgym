@@ -19,6 +19,16 @@
 
 const UPDATES = [
   {
+    date: '2026-12-20',
+    title: 'Séances plus claires et connexion qui tient',
+    items: [
+      ['Séance', 'Chaque série a maintenant son rond à toucher pour la valider. Quand toutes les séries sont faites, l’exercice se coche tout seul, et le chrono de repos démarre à chaque série.'],
+      ['Séance', 'Un bouton « Fiche » apparaît à côté de chaque exercice : un toucher et tu vois comment le faire (vidéo, étapes, erreurs à éviter).'],
+      ['Séance', 'L’en-tête de la séance affiche aussi le nombre de séries validées.'],
+      ['Connexion', 'Tu restes connecté bien plus longtemps : fini les « session expirée » quand tu quittes l’appli quelques minutes. Une seule reconnexion sera nécessaire après cette mise à jour.']
+    ]
+  },
+  {
     date: '2026-12-08',
     title: 'Page de connexion aux couleurs de Noël',
     items: [
