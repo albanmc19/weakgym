@@ -573,6 +573,16 @@ body.onb nav,body.onb #me{display:none!important}
  .xm-fall i{top:-10px;animation:xmfall2 var(--d) linear infinite;animation-delay:var(--dl)}
  @keyframes xmfall2{from{transform:translate3d(0,0,0);opacity:0}8%{opacity:.8}to{transform:translate3d(34px,108vh,0);opacity:.15}}
 }
+
+/* Validation série par série + lien vers la fiche de l'exercice */
+.str .sck{flex:none;width:44px;min-height:44px;padding:0;border-radius:50%;background:var(--soft);color:var(--mute);border:2px solid var(--line);font-size:16px;font-weight:700;display:grid;place-content:center;transition:background .15s,border-color .15s,color .15s}
+.str .sck:hover:not(:disabled){filter:none;border-color:var(--ok);color:var(--ink)}
+.str .sck.on{background:var(--ok);border-color:var(--ok);color:transparent;position:relative}
+.str .sck.on:after{content:"";position:absolute;left:50%;top:50%;width:8px;height:15px;border:solid #fff;border-width:0 3px 3px 0;transform:translate(-50%,-62%) rotate(45deg)}
+.xlw{display:contents}
+.xinfo{flex:none;display:inline-flex;align-items:center;gap:5px;font-size:14px;font-weight:600;color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent);padding:6px 12px;border-radius:99px;text-decoration:none;white-space:nowrap}
+.xinfo:before{content:"?";display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--acc);color:var(--acc-ink);font-size:11px;font-weight:800}
+.xinfo:hover{filter:brightness(1.08)}
 </style>
 </head>
 <body>
@@ -580,6 +590,13 @@ body.onb nav,body.onb #me{display:none!important}
 <header><b>WEAKGYM</b><nav id="nav"></nav><span id="live" hidden role="status" aria-live="off"><i class="dot" aria-hidden="true"></i><span id="liveN">1</span><span id="liveT"> s’entraîne</span></span><span id="who" class="mute"></span><a id="me" href="#/plus" hidden aria-label="Mon compte"></a><button class="alt" id="out" hidden>Quitter</button></header>
 <main id="app"></main>
 
+<script>
+/* Connexion stable : Firebase Auth range par défaut la session dans IndexedDB. Sur mobile (iOS surtout), IndexedDB
+   est coupé quand l'appli passe en arrière-plan : au retour la lecture échoue, Firebase croit que personne n'est
+   connecté et affiche « session expirée ». On le masque donc AVANT le chargement de Firebase : la session est alors
+   gardée dans localStorage, qui reste lisible. (Pour revenir en arrière : supprimer ce bloc.) */
+try { window.__wgRealIDB = window.indexedDB; Object.defineProperty(window, 'indexedDB', {configurable: true, get: function () { return undefined; }}); } catch (e) {}
+</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -651,7 +668,7 @@ function setWho() { $('#who').textContent = user ? nm(user).split(' ')[0] + (isA
 auth.onAuthStateChanged(async u => {
   pending = null; user = null; isAdmin = false; myProf = {};
   // si on était connecté et qu'on ne l'est plus sans l'avoir demandé, on le dit (au lieu d'un retour silencieux à l'accueil)
-  try { if (u) { localStorage.setItem('wg_in', '1'); if (keepPref() && !window.__wgPersist) { window.__wgPersist = 1; auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {}); } } else { if (localStorage.getItem('wg_in') === '1' && !flash) flash = 'Ta session a expiré : reconnecte-toi.'; localStorage.removeItem('wg_in'); } } catch (e) {}
+  try { if (u) { localStorage.setItem('wg_in', '1'); } else { if (localStorage.getItem('wg_in') === '1' && !flash) flash = 'Ta session a expiré : reconnecte-toi.'; localStorage.removeItem('wg_in'); } } catch (e) {}
   if (u) {
     if (!u.emailVerified) pending = u;
     else {
@@ -1534,6 +1551,27 @@ async function adminList() {
   };
 }
 
+// ---- Lien séance → fiche d'exercice : on associe chaque exercice de la séance à celui du catalogue (même nom, alias, ou nom contenu) ----
+let exCat = null;
+function exCatalog() {
+  if (exCat) return exCat;
+  return exCat = (async () => {
+    let l = [], ok = true;
+    try { l = (await db.collection('exercises').get()).docs.map(d => ({id: d.id, name: d.data().name || '', cat: d.data().cat || ''})).filter(x => x.name && CATN[x.cat]); } catch (e) { ok = false; }
+    const have = new Set(l.map(x => slug(x.name)));
+    LIB.forEach(x => { if (!have.has(slug(x.n))) l.push({id: 'lib-' + slug(x.n), name: x.n, cat: x.c}); });
+    if (!ok) exCat = null;   // lecture échouée : on réessaiera la prochaine fois
+    return l;
+  })();
+}
+function findEx(cat, name) {
+  const k = slug(name); if (!k) return null;
+  let m = cat.find(x => slug(x.name) === k);
+  if (!m) { const l = LIB.find(x => x.a.some(a => slug(a) === k)); if (l) m = cat.find(x => slug(x.name) === slug(l.n)); }
+  if (!m) { const t = ' ' + nz(name) + ' '; let best = 0; cat.forEach(x => { const n = nz(x.name); if (n.length >= 6 && n.length > best && t.includes(' ' + n + ' ')) { best = n.length; m = x; } }); }   // « Développé couché barre » → « Développé couché »
+  return m || null;
+}
+
 async function viewSession(id, label) {
   let doc = await db.collection('sessions').doc(id).get(), perso = false;
   if (!doc.exists) {   // séance perso : id = <idPerso>~AAAA-MM-JJ (une fiche de suivi par jour, les anciennes charges sont conservées)
@@ -1546,24 +1584,29 @@ async function viewSession(id, label) {
     id = id.split('~')[0] + '~' + s.date; label = label || 'Ma séance perso';
   }
   const logRef = db.collection('logs').doc(id + '_' + user.uid);
-  const mine = Object.assign({done: {}, w: {}, note: '', sets: {}}, (await logRef.get()).data());
-  mine.w = mine.w || {}; mine.sets = mine.sets || {};
+  const mine = Object.assign({done: {}, w: {}, note: '', sets: {}, sd: {}}, (await logRef.get()).data());
+  mine.w = mine.w || {}; mine.sets = mine.sets || {}; mine.sd = mine.sd || {};   // sd = séries validées (une case par série)
   // Brouillon local : si l'appli a été quittée avant la fin d'un enregistrement, on récupère ce qui avait été saisi
   const dk = 'wg_draft_' + user.uid + '_' + id; let recovered = false, dirtyAt = 0;
-  try { const d = JSON.parse(localStorage.getItem(dk) || 'null'); if (d && d.dirty && d.at > (mine.updatedAt || 0)) { mine.done = d.done || {}; mine.w = d.w || {}; mine.sets = d.sets || {}; mine.note = d.note || ''; recovered = true; } } catch (e) {}
+  try { const d = JSON.parse(localStorage.getItem(dk) || 'null'); if (d && d.dirty && d.at > (mine.updatedAt || 0)) { mine.done = d.done || {}; mine.w = d.w || {}; mine.sets = d.sets || {}; mine.sd = d.sd || {}; mine.note = d.note || ''; recovered = true; } } catch (e) {}
   s.exercises.forEach((e, i) => {
     let a = Array.isArray(mine.sets[i]) ? mine.sets[i].map(String) : null;
     if (!a) { const o = String(mine.w[i] || '').trim(), n = parseLoad(o); a = o ? [n != null ? fmtNum(n) : o] : []; }
     const want = Math.min(12, Math.max(1, parseInt(e.sets) || 3));
     while (a.length < want) a.push('');
     mine.sets[i] = a;
+    let v = Array.isArray(mine.sd[i]) ? mine.sd[i].map(Boolean) : a.map(() => !!mine.done[i]);   // anciennes séances : exercice coché = toutes les séries faites
+    while (v.length < a.length) v.push(false); v.length = a.length; mine.sd[i] = v;
   });
+  const fin = i => { mine.done[i] = !!(mine.sd[i] && mine.sd[i].length && mine.sd[i].every(Boolean)); };   // exercice fait = toutes ses séries validées
+  const xl = {};   // exercice de la séance -> lien vers sa fiche du catalogue
+  const paintLinks = () => app.querySelectorAll('[data-xl]').forEach(el => { const u = xl[el.dataset.xl]; el.innerHTML = u ? `<a class="xinfo" href="${esc(u)}" aria-label="Voir la fiche de l’exercice" title="Voir comment faire l’exercice">Fiche</a>` : ''; });
   const rd = i => [...app.querySelectorAll(`[data-sw^="${i}:"]`)].map(x => x.value);
   const sync = i => { const sm = sumSets(mine.sets[i], uOf(s.exercises[i])); if (sm) mine.w[i] = sm; else delete mine.w[i]; };
   const upd = i => { mine.sets[i] = rd(i); sync(i); };
   let tm = null;
   const grab = () => { s.exercises.forEach((e, i) => { if (app.querySelector(`[data-sw^="${i}:"]`)) upd(i); }); if ($('#note')) mine.note = $('#note').value; };
-  const stash = () => { dirtyAt = Date.now(); try { localStorage.setItem(dk, JSON.stringify({at: dirtyAt, dirty: true, done: mine.done, w: mine.w, sets: mine.sets, note: mine.note})); } catch (e) {} };   // copie locale immédiate, à chaque modification
+  const stash = () => { dirtyAt = Date.now(); try { localStorage.setItem(dk, JSON.stringify({at: dirtyAt, dirty: true, done: mine.done, w: mine.w, sets: mine.sets, sd: mine.sd, note: mine.note})); } catch (e) {} };   // copie locale immédiate, à chaque modification
   const auto = () => { grab(); stash(); if ($('#ok')) $('#ok').textContent = 'Enregistrement…'; clearTimeout(tm); tm = setTimeout(() => save('auto').catch(() => {}), 400); };
   sessionFlush = () => { clearTimeout(tm); grab(); stash(); save('auto').catch(() => {}); };
   const fill = () => getHistory(user.uid).then(h => {
@@ -1583,21 +1626,21 @@ async function viewSession(id, label) {
   const render = () => {
     const n = s.exercises.filter((_, i) => mine.done[i]).length, nxt = s.exercises.findIndex((_, i) => !mine.done[i]);
     app.innerHTML = `<p class="mute">${label || fmt(s.date)}</p><h1>${esc(s.title)}</h1>${sTag(s)}
-    <p class="mute">${label ? fmt(s.date) + ' · ' : ''}${n}/${s.exercises.length} exercices faits</p>
+    <p class="mute">${label ? fmt(s.date) + ' · ' : ''}${n}/${s.exercises.length} exercices faits · ${Object.values(mine.sd).reduce((t, a) => t + a.filter(Boolean).length, 0)}/${Object.values(mine.sd).reduce((t, a) => t + a.length, 0)} séries validées</p>
     <div class="bar"><i style="width:${s.exercises.length ? n / s.exercises.length * 100 : 0}%"></i></div>
     ${n && n === s.exercises.length ? '<div class="card fin">Séance terminée. Bien joué.</div>' : ''}
     <div class="exl">${s.exercises.map((e, i) => `<article class="xc ${mine.done[i] ? 'done' : ''} ${i === nxt ? 'now' : ''}">
-      <div class="xh"><input type="checkbox" id="c${i}" data-i="${i}" ${mine.done[i] ? 'checked' : ''}>${exIco(e.name, e.cat)}<label for="c${i}" class="nm">${esc(e.name)}</label><span class="xn">${i + 1}/${s.exercises.length}</span></div>
+      <div class="xh"><input type="checkbox" id="c${i}" data-i="${i}" ${mine.done[i] ? 'checked' : ''}>${exIco(e.name, e.cat)}<label for="c${i}" class="nm">${esc(e.name)}</label><span class="xlw" data-xl="${i}"></span><span class="xn">${i + 1}/${s.exercises.length}</span></div>
       <div class="pills">${e.sets || e.reps ? `<span class="pill">${e.sets && e.reps ? esc(e.sets) + ' × ' + esc(e.reps) : e.sets ? esc(e.sets) + ' séries' : esc(e.reps) + ' reps'}</span>` : ''}${e.load ? `<span class="pill">Prévu : ${esc(e.load)}</span>` : ''}${parseRest(e.rest) ? `<button class="pill" data-rest="${i}" aria-label="Lancer le chrono de repos">Repos ${esc(e.rest)}</button>` : e.rest ? `<span class="pill">Repos ${esc(e.rest)}</span>` : ''}</div>
       ${e.notes ? `<p class="xnote">${esc(e.notes)}</p>` : ''}
       <div class="last" data-last="${i}"></div>
-      <div class="stw">${mine.sets[i].map((v, k) => `<div class="str"><span class="stn">Série ${k + 1}</span><button class="alt" data-sd="${i}:${k}:-${uOf(e) === 'min' ? 1 : 2.5}" aria-label="Moins ${uOf(e) === 'min' ? '1 minute' : '2,5 kg'}">−</button><input class="w" data-sw="${i}:${k}" inputmode="decimal" value="${esc(v)}" placeholder="${uOf(e)}" aria-label="${uOf(e) === 'min' ? 'Durée' : 'Charge'} de la série ${k + 1} pour ${esc(e.name)}"><span class="stu">${uOf(e)}</span><button class="alt" data-sd="${i}:${k}:${uOf(e) === 'min' ? 1 : 2.5}" aria-label="Plus ${uOf(e) === 'min' ? '1 minute' : '2,5 kg'}">+</button></div>`).join('')}
+      <div class="stw">${mine.sets[i].map((v, k) => `<div class="str"><button type="button" class="sck ${mine.sd[i][k] ? 'on' : ''}" data-sk="${i}:${k}" aria-pressed="${mine.sd[i][k] ? 'true' : 'false'}" aria-label="${mine.sd[i][k] ? 'Série ' + (k + 1) + ' validée, toucher pour annuler' : 'Valider la série ' + (k + 1)}">${k + 1}</button><button class="alt" data-sd="${i}:${k}:-${uOf(e) === 'min' ? 1 : 2.5}" aria-label="Moins ${uOf(e) === 'min' ? '1 minute' : '2,5 kg'}">−</button><input class="w" data-sw="${i}:${k}" inputmode="decimal" value="${esc(v)}" placeholder="${uOf(e)}" aria-label="${uOf(e) === 'min' ? 'Durée' : 'Charge'} de la série ${k + 1} pour ${esc(e.name)}"><span class="stu">${uOf(e)}</span><button class="alt" data-sd="${i}:${k}:${uOf(e) === 'min' ? 1 : 2.5}" aria-label="Plus ${uOf(e) === 'min' ? '1 minute' : '2,5 kg'}">+</button></div>`).join('')}
         <div class="sta"><button class="alt" data-sadd="${i}">+ Série</button><button class="alt" data-srm="${i}" ${mine.sets[i].length <= 1 ? 'disabled' : ''}>− Série</button><button class="alt" data-scp="${i}">${uOf(e) === 'min' ? 'Même durée partout' : 'Même charge partout'}</button></div></div>
       ${okUrl(e.video) ? `<a class="vid" href="${esc(e.video)}" target="_blank" rel="noopener noreferrer">▶ Voir la vidéo</a>` : ''}</article>`).join('')}</div>
     <label for="note">Mon ressenti</label><textarea id="note" rows="3">${esc(mine.note)}</textarea>
     <p class="row" style="align-items:center"><button id="save" style="flex:none">Enregistrer</button><button id="shr" class="${n && n === s.exercises.length ? '' : 'alt'}" style="flex:none">Partager…</button><span id="ok" class="tag" style="flex:none"></span></p>
     ${isAdmin && !perso ? `<h2>Suivi</h2><div id="track" class="mute">Chargement…</div><p class="row" style="flex-wrap:wrap"><a class="btn alt" href="#/admin/${id}">Modifier la séance</a><button class="alt" id="cpy">Copier…</button><button class="del" id="sdel">Supprimer la séance</button></p>` : ''}`;
-    app.querySelectorAll('input[type=checkbox]').forEach(c => c.onchange = () => { mine.done[c.dataset.i] = c.checked; if (c.checked) { const ex = s.exercises[c.dataset.i], r = parseRest(ex.rest); if (r) startRest(r, ex.name); } grab(); stash(); save(false); });
+    app.querySelectorAll('input[type=checkbox]').forEach(c => c.onchange = () => { mine.done[c.dataset.i] = c.checked; mine.sd[c.dataset.i] = mine.sd[c.dataset.i].map(() => c.checked); if (c.checked) { const ex = s.exercises[c.dataset.i], r = parseRest(ex.rest); if (r) startRest(r, ex.name); } grab(); stash(); save(false); });
     app.querySelectorAll('[data-sw]').forEach(inp => inp.oninput = () => { upd(inp.dataset.sw.split(':')[0]); auto(); });
     app.querySelectorAll('[data-sd]').forEach(b => b.onclick = () => {
       const [i, k, d] = b.dataset.sd.split(':'), inp = app.querySelector(`[data-sw="${i}:${k}"]`);
@@ -1608,15 +1651,21 @@ async function viewSession(id, label) {
       }
       inp.value = fmtNum(Math.max(0, Math.round((base + +d) * 100) / 100)); upd(i); auto();
     });
+    app.querySelectorAll('[data-sk]').forEach(b => b.onclick = () => {
+      const [i, k] = b.dataset.sk.split(':').map(Number), ex = s.exercises[i], was = !!mine.done[i];
+      grab(); mine.sd[i][k] = !mine.sd[i][k]; fin(i);
+      if (mine.sd[i][k]) { const r = parseRest(ex.rest); if (r && !(mine.done[i] && !was && s.exercises.every((_, j) => j === +i || mine.done[j]))) startRest(r, ex.name + ' · série ' + (+k + 1)); }   // le chrono de repos démarre à chaque série validée, sauf à la toute dernière de la séance
+      stash(); save(false);
+    });
     const redo = () => { if ($('#note')) mine.note = $('#note').value; render(); auto(); };
-    app.querySelectorAll('[data-sadd]').forEach(b => b.onclick = () => { const i = b.dataset.sadd; upd(i); if (mine.sets[i].length < 12) mine.sets[i].push(''); redo(); });
-    app.querySelectorAll('[data-srm]').forEach(b => b.onclick = () => { const i = b.dataset.srm; upd(i); if (mine.sets[i].length > 1) mine.sets[i].pop(); sync(i); redo(); });
+    app.querySelectorAll('[data-sadd]').forEach(b => b.onclick = () => { const i = b.dataset.sadd; upd(i); if (mine.sets[i].length < 12) { mine.sets[i].push(''); mine.sd[i].push(false); fin(i); } redo(); });
+    app.querySelectorAll('[data-srm]').forEach(b => b.onclick = () => { const i = b.dataset.srm; upd(i); if (mine.sets[i].length > 1) { mine.sets[i].pop(); mine.sd[i].pop(); fin(i); } sync(i); redo(); });
     app.querySelectorAll('[data-scp]').forEach(b => b.onclick = () => { const i = b.dataset.scp; upd(i); const v = mine.sets[i].find(x => String(x).trim()); if (v) mine.sets[i] = mine.sets[i].map(() => v); sync(i); redo(); });
     app.querySelectorAll('[data-rest]').forEach(b => b.onclick = () => { const e = s.exercises[b.dataset.rest]; startRest(parseRest(e.rest), e.name); });
     $('#save').onclick = () => save(true);
     if ($('#note')) $('#note').oninput = () => { mine.note = $('#note').value; auto(); };
     $('#shr').onclick = () => { if ($('#note')) mine.note = $('#note').value; WGShare.session(s, mine, id); };
-    fill();
+    fill(); paintLinks();
     if (isAdmin && !perso) $('#cpy').onclick = () => copyModal(s);
     if (isAdmin && !perso) $('#sdel').onclick = async () => { if (!confirm('« ' + s.title + ' » (' + fmt(s.date) + ')\n' + delMsg(1))) return; try { await purgeSessions([id]); location.hash = '#/admin'; } catch (e) { alert(e.message); } };
     if (isAdmin && !perso) db.collection('logs').where('sessionId', '==', id).get().then(q => {
@@ -1630,13 +1679,16 @@ async function viewSession(id, label) {
     if ($('#note')) mine.note = $('#note').value;
     const sets = {}; Object.keys(mine.sets).forEach(i => { const a = mine.sets[i].map(x => String(x).trim().slice(0, 30)); if (a.some(Boolean)) sets[i] = a; });
     const t0 = Date.now();
-    await logRef.set({uid: user.uid, name: nm(user), sessionId: id, done: mine.done, w: mine.w, sets, note: mine.note, updatedAt: t0});
+    const base = {uid: user.uid, name: nm(user), sessionId: id, done: mine.done, w: mine.w, sets, note: mine.note, updatedAt: t0};
+    if (window.__wgSdOk === false) await logRef.set(base);
+    else { try { await logRef.set({...base, sd: mine.sd}); } catch (e) { if (e && e.code === 'permission-denied') { window.__wgSdOk = false; await logRef.set(base); } else throw e; } }   // si tes règles Firestore refusent le champ « sd », on enregistre comme avant
     try { !perso && window.wcSession && wcSession(id, s.exercises.length, mine.done); } catch (e) {}   // WeakCoin : récompense si la séance est terminée
     if (dirtyAt <= t0) { try { localStorage.removeItem(dk); } catch (e) {} }   // rien de plus récent à envoyer : le brouillon n'est plus utile
     delete histCache[user.uid];
     if (manual) { if ($('#ok')) $('#ok').textContent = 'Enregistré'; } else render();
   }
   render(); keepAwake();
+  exCatalog().then(cat => { s.exercises.forEach((e, i) => { const m = findEx(cat, e.name); if (m) xl[i] = '#/exercices/' + m.cat + '/' + m.id; }); paintLinks(); }).catch(() => {});
   if (recovered) save(true).catch(() => {});   // saisies retrouvées après une fermeture : on les enregistre
 }
 
