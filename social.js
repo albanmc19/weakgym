@@ -1,4 +1,4 @@
-=/* WeakGym — Social : fil de photos, j'aime (privés si voulu), profils, recherche de membres.
+/* WeakGym — Social : fil de photos, j'aime (privés si voulu), profils, recherche de membres.
    Fichier à part, chargé par index.html. Il s'appuie sur les variables globales du site
    (user, db, app, $, esc, av, allUsers, memRow, wireFollow…) et remplace profilePage / membersPage. */
 (() => {
