@@ -247,7 +247,7 @@ function sheet(html, cls = '') {
 }
 
 function composeModal(done) {
-  if (window.waitGate && !waitGate('publier sur le social', () => composeModal(done))) return;   // compte de plus de 24 h requis (l'admin en est dispensé)
+  if (window.w24Gate && !w24Gate('publier sur le social', () => composeModal(done))) return;   // compte de plus de 24 h requis (l'admin en est dispensé)
   const m = sheet(`<h2 style="margin-top:0">Nouvelle publication</h2>
     <input id="cf" type="file" accept="image/*" aria-label="Photo">
     <img id="cp" class="cmp-p" alt="" hidden>
