@@ -20,6 +20,25 @@
 const UPDATES = [
   {
     date: '2026-12-20',
+    title: 'Vérification du numéro de téléphone',
+    items: [
+      ['Compte', 'Tu peux maintenant vérifier ton numéro de mobile avec un code reçu par SMS (Compte › Vérifier mon numéro). Il n’est pas affiché aux autres membres.'],
+      ['Social', 'Avec un numéro vérifié, tu peux publier tes photos sur le social.'],
+      ['Séances', 'Avec un numéro vérifié, tu peux aussi proposer tes séances pour le calendrier.'],
+      ['Sécurité', 'Un numéro ne peut être associé qu’à un seul compte : ça protège la communauté contre les faux comptes.']
+    ]
+  },
+  {
+    date: '2026-12-20',
+    title: 'Fiche en pop-up et charges plus simples',
+    items: [
+      ['Séance', 'Le bouton « Fiche » ouvre maintenant l’exercice en pop-up : tu vois la vidéo et les explications sans quitter ta séance.'],
+      ['Séance', 'Les boutons + et − démarrent à ta dernière charge : si tu avais 20 kg, un appui sur + met directement 20 kg.'],
+      ['Séance', 'Le pas n’est plus figé : choisis Auto, 0,5, 1, 2,5 ou 5 kg. En Auto, il s’adapte à la charge. Ton choix est retenu pour chaque exercice.']
+    ]
+  },
+  {
+    date: '2026-12-20',
     title: 'Séances plus claires et connexion qui tient',
     items: [
       ['Séance', 'Chaque série a maintenant son rond à toucher pour la valider. Quand toutes les séries sont faites, l’exercice se coche tout seul, et le chrono de repos démarre à chaque série.'],
