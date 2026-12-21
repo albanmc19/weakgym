@@ -724,7 +724,7 @@ Object.assign(ICO, {   // icônes de la page Compte
   m_pulse: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
   m_check: '<path d="M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>',
   m_sliders: '<path d="M3 7h9M16 7h5M3 17h5M12 17h9"/><circle cx="14" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
-  m_cards: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M5.6 16c.5-1.7 1.8-2.5 3.4-2.5s2.9.8 3.4 2.5M15 10h3M15 14h3"/>',
+  m_star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>', m_cards: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M5.6 16c.5-1.7 1.8-2.5 3.4-2.5s2.9.8 3.4 2.5M15 10h3M15 14h3"/>',
   m_chev: '<path d="M9 6l6 6-6 6"/>'
 });
 let unread = 0, unsub = null, pageUnsub = null;
@@ -1064,6 +1064,7 @@ async function plusPage() {
   ${list(
     row('#/profil', 'm_profil', 'g0', 'Mon profil', 'Photo, abonnés, statut'),
     row('#/poids', 'm_poids', 'g1', 'Mon poids', 'Suivi de ton poids'),
+    row('#/abonnement', 'm_star', 'g3', 'Abonnement', window.wgAbo ? wgAbo.label() : 'Formules et avantages'),
     row('#/assistance', 'm_aide', 'g2', isAdmin ? 'Tickets d’assistance' : 'Assistance', isAdmin ? 'Les demandes des membres' : 'Un problème ? Ouvre un ticket', unread || ''),
     row('#/nouveautes', 'm_news', 'g3', 'Nouveautés', window.wgNews ? 'Dernière mise à jour · ' + wgNews.label : 'Les changements de l’appli')
   )}
@@ -1273,6 +1274,7 @@ async function exercisesPage(cat, eid) {
   function detail() {
     const e = list.find(x => x.id === eid);
     if (!e) { app.innerHTML = '<div class="xd"><p><a class="link" href="#/exercices" style="padding-left:0">‹ Catalogue</a></p><div class="xemp">Cet exercice n’existe plus.</div></div>'; return; }
+    if (window.wgAbo && wgAbo.gateFiche(e, detail, 'page')) return;   // formule : fiches au choix
     const c = e.cat, g = gOf(c), th = exImg(e) || thumb(e.video), hv = okUrl(e.video), more = list.filter(x => x.cat === c && x.id !== e.id).slice(0, 6);
     app.innerHTML = `<div class="xd g${g}">
       <p style="margin:0 0 12px"><a class="link" href="#/exercices/${esc(c)}" style="padding-left:0">‹ ${esc(CATN[c])}</a></p>
@@ -1458,6 +1460,7 @@ async function route() {
     if (page === 'poids') return await weightPage();
     if (page === 'progres') return await progressPage();
     if (page === 'boutique') return await boutiquePage();
+    if (page === 'abonnement' && window.wgAbo) return await wgAbo.page(id);
     if (page === 'nouveautes' && window.nouveautesPage) return nouveautesPage();
     if (page === 'exercices') return await exercisesPage(id, extra);
     if (page === 'messages') return await messagesPage(id);
@@ -1580,6 +1583,7 @@ function findEx(cat, name) {
 
 // ---- Fiche d'exercice en pop-up : on reste sur la séance ----
 function ficheModal(e) {
+  if (window.wgAbo && wgAbo.gateFiche(e, () => ficheModal(e), 'modal')) return;   // formule : fiches au choix
   const g = Math.max(0, gOf(e.cat)), th = exImg(e) || thumb(e.video), hv = okUrl(e.video), el = document.createElement('div');
   el.className = 'modal';
   el.innerHTML = `<div class="sheet xf g${g}" role="dialog" aria-label="Fiche : ${esc(e.name)}">
@@ -2520,6 +2524,7 @@ async function weightPage() {
     const er = $('#wer'), d = $('#wd').value, kg = parseFloat($('#wk').value.replace(',', '.'));
     er.hidden = true;
     if (!d || !(kg >= 20 && kg <= 300)) { er.textContent = 'Entre une date et un poids entre 20 et 300 kg.'; er.hidden = false; return; }
+    if (window.wgAbo && wgAbo.weighGate(rows, d)) return;   // formule : pesées par mois
     const b = $('#wsv'); b.disabled = true;
     try { await col.doc(user.uid + '_' + d).set({uid: user.uid, date: d, kg: Math.round(kg * 10) / 10, src: 'manual', at: Date.now()}); $('#wk').value = ''; try { window.wcWeight && wcWeight(d); } catch (e) {} await load(); draw(); }
     catch (e) { er.textContent = 'Erreur : ' + e.message; er.hidden = false; }
@@ -2659,7 +2664,8 @@ function fab() {
   if (!b) { b = document.createElement('button'); b.id = 'fab'; b.type = 'button'; b.textContent = 'Assistant'; b.setAttribute('aria-label', 'Assistant'); b.onclick = openAst; document.body.appendChild(b); }
   placeFab();
 }
-async function openAst() {
+async function openAst(opt) {
+  if (window.wgAbo && !(await wgAbo.assistGate(!!(opt && opt.auto)))) return;   // réservé à la formule Premium
   if ($('.ast')) return;
   const o = document.createElement('div'); o.className = 'ast';
   o.innerHTML = '<div role="dialog" aria-label="Assistant"><div class="ah"><span>Assistant séance</span><span class="ahb"><button class="alt" id="ax" type="button" aria-label="Fermer">✕</button></span></div><p class="anote">Cet assistant est un algorithme, pas une IA : il peut parfois se tromper ou manquer de précision.</p><div class="am" id="am" aria-live="polite"></div><div class="ac" id="ac"></div><div class="row nowrap"><input id="ai" placeholder="Pose ta question…" maxlength="200" autocomplete="off"><button id="as" type="button" style="flex:none">Envoyer</button></div></div>';
@@ -2985,7 +2991,7 @@ async function onboarding() {
     document.body.classList.remove('onb');
     const h = mode === 'perso' ? '#/perso' : '#/';
     if ((location.hash || '#/') === h) route(); else location.hash = h;
-    if (mode === 'perso') setTimeout(() => { try { openAst(); } catch (e) {} }, 500);
+    if (mode === 'perso') setTimeout(() => { try { openAst({auto: true}); } catch (e) {} }, 500);
   };
   const step1 = () => {
     app.innerHTML = `<section class="ob"><div class="ob-dots"><i class="on"></i><i></i><i></i></div>
@@ -3642,6 +3648,7 @@ const WGShare = (() => {
 <script src="notifs.js"></script>
 <script src="social.js"></script>
 <script src="boutique.js"></script>
+<script src="abonnement.js"></script>
 <script src="nouveautes.js"></script>
 <script src="assistance.js"></script>
 <script src="connexion.js"></script>
