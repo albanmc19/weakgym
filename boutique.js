@@ -45,10 +45,17 @@ WC_BADGES['badge-assidu'] = {label: 'Badge Assidu', color: '#10b981',
 /* badge obtenu avec le calendrier de l'Avent (pas dans CATALOG : il ne s'achète pas ; id identique aux règles Firestore et à noel.js) */
 WC_BADGES['badge-noel'] = {label: 'Badge Noël WeakGym', color: '#dc2626',
   mark: '<polygon fill="#fff" points="12,6 14.4,9.2 13.2,9.2 15.4,12.2 13.9,12.2 16.4,15.4 7.6,15.4 10.1,12.2 8.6,12.2 10.8,9.2 9.6,9.2"/><rect fill="#fff" x="11.1" y="15.4" width="1.8" height="1.6"/>'};
+/* badges de palier : se récupèrent quand la quête correspondante est validée (mêmes identifiants dans les règles Firestore) */
+const EARN = {'badge-machine': 'seance10', 'badge-acier': 'poids10', 'badge-tirelire': 'cumul1000', 'badge-veteran': 'age90'};
+[['badge-machine', 'Badge Machine', '#ef4444', '<path fill="#fff" d="M13 5l-6 8h4l-1 6 7-9h-4z"/>'],
+ ['badge-acier', 'Badge Mental d’acier', '#64748b', '<path fill="#fff" d="M12 6l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V8z"/>'],
+ ['badge-tirelire', 'Badge Tirelire', '#ec4899', '<path fill="#fff" d="M12 6l5 5-5 7-5-7z"/>'],
+ ['badge-veteran', 'Badge Vétéran', '#14b8a6', '<path fill="#fff" d="M12 6l1.8 3.8 4.2.5-3.1 2.9.8 4.1-3.7-2-3.7 2 .8-4.1L6 10.300l4.200-.5z"/>']
+].forEach(([k, label, color, mark]) => { WC_BADGES[k] = {label, color, mark}; });
 const badgeSvg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${SEAL}${WC_BADGES[k].mark}</svg>`;
 /* appelé par wgBadges() de social.js : renvoie les badges de boutique possédés par un membre */
-window.wcBadgesHtml = u => !u || !Array.isArray(u.items) ? '' : Object.keys(WC_BADGES).filter(k => u.items.includes(k)).map(k =>
-  `<span class="vb" style="color:${WC_BADGES[k].color}" role="img" aria-label="${WC_BADGES[k].label}" title="${WC_BADGES[k].label} · ${k === 'badge-assidu' ? 'obtenu par la connexion quotidienne' : k === 'badge-noel' ? 'obtenu avec le calendrier de l’Avent' : 'acheté avec des WeakCoins'}">${badgeSvg(k)}</span>`).join('');
+window.wcBadgesHtml = u => !u || !Array.isArray(u.items) ? '' : Object.keys(WC_BADGES).filter(k => u.items.includes(k) && !(u.badgesOff || []).includes(k)).map(k =>
+  `<span class="vb" style="color:${WC_BADGES[k].color}" role="img" aria-label="${WC_BADGES[k].label}" title="${WC_BADGES[k].label} · ${k === 'badge-assidu' ? 'obtenu par la connexion quotidienne' : k === 'badge-noel' ? 'obtenu avec le calendrier de l’Avent' : EARN[k] ? 'débloqué en terminant une quête' : 'acheté avec des WeakCoins'}">${badgeSvg(k)}</span>`).join('');
 
 /* ---------- logo WeakCoin : pièce aux couleurs de l'appli, avec la barre penchée du logo WeakGym ---------- */
 const coin = (px = 20) => `<svg class="wc-coin" width="${px}" height="${px}" viewBox="0 0 48 48" role="img" aria-label="WeakCoin"><circle cx="24" cy="24" r="22" style="fill:var(--acc)"/><circle cx="24" cy="24" r="17.5" fill="none" stroke="var(--acc-ink)" stroke-opacity=".45" stroke-width="1.8"/><rect x="19" y="13" width="10" height="22" rx="3.4" style="fill:var(--acc-ink)" transform="translate(24 24) skewX(-12) translate(-24 -24)"/></svg>`;
@@ -353,7 +360,16 @@ function wireQuests(cl) {
   app.querySelectorAll('[data-df]').forEach(b => b.onclick = async () => {
     const d = DEFIS.find(x => x.id === b.dataset.df); b.disabled = true;
     try {
-      const extra = d.pk ? {proofs: (d.pk === 'seance' ? cl.seance : cl.poids).slice(0, d.goal)} : {};
+      let extra = {};
+      if (d.pk) {
+        let list = d.pk === 'seance' ? cl.seance : cl.poids, n = d.goal;
+        if (d.goal === 10) {   // Firebase limite les vérifications : on s'appuie sur la quête « 5 » et on prouve les 5 suivantes
+          const five = await db.collection('wcClaims').doc(`${user.uid}_defi_${d.pk}5`).get();
+          if (!five.exists) { wcToast('Récupère d’abord la quête des 5.'); b.disabled = false; return; }
+          list = list.filter(x => !five.data().proofs.includes(x)); n = 5;
+        }
+        extra = {proofs: list.slice(0, n)};
+      }
       const g = await claim('defi', d.id, d.amount, extra); if (g) wcToast(`+${g} WeakCoins · ${d.title}`); boutiquePage();
     } catch (e) { console.info('WeakCoin : défi non validé', e && e.code); wcToast('Validation impossible, réessaie.'); b.disabled = false; }
   });
@@ -903,6 +919,40 @@ function celebrate(it) {
   m.q('#wcok').onclick = m.close;
   const p = m.q('#wcp'); if (p) p.onclick = () => { m.close(); location.hash = '#/profil/' + user.uid; };
 }
+
+/* ---------- « Mes badges » sur son propre profil : débloquer et choisir ceux qu'on affiche ---------- */
+const keysOf = b => Array.isArray(b) ? b : b && typeof b === 'object' ? Object.keys(b).filter(k => b[k]) : [];
+const only = (b, keep) => Array.isArray(b) ? b.filter(keep) : b && typeof b === 'object' ? Object.fromEntries(Object.entries(b).filter(([k]) => keep(k))) : b;
+/* badges donnés par l'admin (Fondateur, Vérifié…) : affichés par social.js, on retire ceux que le membre masque */
+const baseBadges = window.wgBadges;
+if (baseBadges) window.wgBadges = u => baseBadges(u && u.badgesOff ? {...u, badges: only(u.badges, k => !u.badgesOff.includes(k))} : u);
+
+async function myBadges(box) {
+  const uid = user.uid;
+  const [ud, cl] = await Promise.all([db.collection('users').doc(uid).get(), db.collection('wcClaims').where('uid', '==', uid).get()]);
+  const u = ud.data() || {}, items = u.items || [], off = new Set(u.badgesOff || []), done = new Set(cl.docs.map(d => d.id));
+  const preview = k => WC_BADGES[k] ? `<span class="vb" style="color:${WC_BADGES[k].color}">${badgeSvg(k)}</span> ${esc(WC_BADGES[k].label)}`
+    : `${baseBadges ? baseBadges({uid, badges: only(u.badges, x => x === k)}) : ''} ${esc(k)}`;
+  const mine = [...new Set([...keysOf(u.badges), ...items.filter(k => WC_BADGES[k])])];
+  const row = 'display:flex;align-items:center;gap:10px;min-height:44px;margin:0';
+  box.innerHTML = `<h2 style="margin-top:0">Mes badges</h2><p class="mute">Coche ceux que tu veux afficher.</p>
+    ${mine.map(k => `<label style="${row}"><input type="checkbox" data-show="${esc(k)}" ${off.has(k) ? '' : 'checked'} style="width:auto"><span>${preview(k)}</span></label>`).join('') || '<p class="mute">Aucun badge pour le moment.</p>'}
+    <h3>À débloquer</h3>
+    ${Object.entries(EARN).filter(([k]) => !items.includes(k)).map(([k, q]) => `<div style="${row}"><span style="flex:1">${preview(k)}<br><small class="mute">${esc(DEFIS.find(d => d.id === q).title)}</small></span>
+      ${done.has(`${uid}_defi_${q}`) ? `<button data-get="${k}">Récupérer</button>` : '<a class="btn alt" href="#/boutique">Quête</a>'}</div>`).join('') || '<p class="mute">Tu as tout débloqué.</p>'}`;
+  const save = async data => {
+    try { await db.collection('users').doc(uid).update(data); if (typeof myProf !== 'undefined' && myProf) Object.assign(myProf, data); await myBadges(box); wcToast('Badges mis à jour.'); }
+    catch (e) { wcToast('Impossible d’enregistrer, réessaie.'); }
+  };
+  box.querySelectorAll('[data-show]').forEach(c => c.onchange = () => { c.checked ? off.delete(c.dataset.show) : off.add(c.dataset.show); save({badgesOff: [...off]}); });
+  box.querySelectorAll('[data-get]').forEach(b => b.onclick = () => { b.disabled = true; save({items: [...items, b.dataset.get]}); });
+}
+new MutationObserver(() => {
+  const m = /^#\/profil(?:\/([^/?]+))?/.exec(location.hash), ph = m && document.querySelector('.ph');
+  if (!ph || typeof user === 'undefined' || !user || (m[1] && m[1] !== user.uid) || document.getElementById('mybadges')) return;
+  const box = document.createElement('div'); box.className = 'card'; box.id = 'mybadges';
+  ph.after(box); myBadges(box).catch(() => { box.hidden = true; });
+}).observe(document.body, {childList: true, subtree: true});
 
 window.boutiquePage = boutiquePage;
 window.wcBalance = async () => balanceOf(await getWallet());
