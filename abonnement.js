@@ -33,20 +33,55 @@ const ficheOk = id => lim('fiches') === Infinity || unlockedIds().includes(id);
 const assistOk = () => plan() === 'admin' || PLANS[plan()].assistant;
 const nextPlan = (key, have) => ORDER.find(p => (key === 'assistant' ? PLANS[p].assistant : PLANS[p][key] > have));
 
-function changed() { if (S.loaded && /^#\/abonnement/.test(location.hash || '') && typeof route === 'function') route(); }
+function changed() { syncBadge(); if (S.loaded && /^#\/abonnement/.test(location.hash || '') && typeof route === 'function') route(); }
 
 function start(u) {
   S.off.forEach(f => { try { f(); } catch (e) {} }); S.off = [];
   S.uid = u ? u.uid : null; S.sub = null; S.vip = false; S.unlock = {ids: []}; S.loaded = false;
   if (!u) { S.ready = Promise.resolve(); return; }
   let left = 3, res; S.ready = new Promise(r => { res = r; });
-  const one = () => { let d = false; return () => { if (d) return; d = true; if (--left === 0) { S.loaded = true; res(); } }; };
+  const one = () => { let d = false; return () => { if (d) return; d = true; if (--left === 0) { S.loaded = true; res(); syncBadge(); } }; };
   const a = one(), b = one(), c = one();
+  S.off.push(db.collection('planBadge').onSnapshot(q => { badges = new Map(q.docs.map(d => [d.id, d.data()])); syncBadge(); decorate(); }, () => { badges = null; }));
   S.off.push(db.collection('vip').doc(u.uid).onSnapshot(d => { S.vip = d.exists; c(); changed(); }, () => { S.vip = false; c(); }));
   S.off.push(db.collection('subs').doc(u.uid).onSnapshot(d => { S.sub = d.exists ? d.data() : null; a(); changed(); }, () => { S.sub = null; a(); }));
   S.off.push(db.collection('subUnlock').doc(u.uid).onSnapshot(d => { S.unlock = d.exists && Array.isArray(d.data().ids) ? d.data() : {ids: []}; b(); }, () => { S.unlock = {ids: []}; b(); }));
 }
 try { auth.onAuthStateChanged(start); } catch (e) {}
+
+/* ---------- badges de formule, visibles par tous les membres (planBadge/<uid>) ----------
+   Chaque membre publie son propre badge ; les règles Firestore vérifient qu'il correspond à sa vraie formule. */
+let badges = null, sent = '';
+const BADGE = {basic: '◆ Essentiel', plus: '★ Plus', premium: '👑 Premium'};
+const badgeHtml = (k, big) => `<span class="ab-bg ab-${k}${big ? ' ab-big' : ''}">${BADGE[k]}</span>`;
+
+function syncBadge() {
+  if (!S.loaded || !S.uid || !badges) return;
+  const want = S.vip ? {plan: 'premium', until: 0} : S.sub && S.sub.until > Date.now() && BADGE[S.sub.plan] ? {plan: S.sub.plan, until: S.sub.until} : null;
+  const have = badges.get(S.uid);
+  if (want ? have && have.plan === want.plan && have.until === want.until : !have) return;
+  const key = S.uid + JSON.stringify(want);
+  if (sent === key) return;   // un seul essai, pour ne pas boucler si les règles refusent
+  sent = key;
+  const ref = db.collection('planBadge').doc(S.uid);
+  (want ? ref.set(want) : ref.delete()).catch(() => {});
+}
+
+function putBadge(el, id, big) {
+  const d = badges && badges.get(id), k = d && BADGE[d.plan] && (d.until === 0 || d.until > Date.now()) ? d.plan : null;
+  const old = el.querySelector(':scope > .ab-bg');
+  if (old && old.classList.contains('ab-' + k)) return;   // déjà en place : évite de boucler
+  if (old) old.remove();
+  if (k) el.insertAdjacentHTML('beforeend', badgeHtml(k, big));
+}
+function decorate() {
+  document.querySelectorAll('a[href^="#/profil/"]').forEach(a => {
+    const el = a.querySelector('b') || (a.textContent.trim() ? a : null);
+    if (el) putBadge(el, a.getAttribute('href').split('/')[2]);
+  });
+  const m = /^#\/profil(?:\/([^/?]+))?/.exec(location.hash), h = m && document.querySelector('.ph h1');
+  if (h && (m[1] || S.uid)) putBadge(h, m[1] || S.uid, true);
+}
 
 /* ---------- appels au Worker (toujours avec le jeton de connexion : le serveur sait qui parle) ---------- */
 async function post(path, body) {
@@ -85,7 +120,25 @@ if (!document.getElementById('abo-style')) {
 .ab-load{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;background:color-mix(in srgb,var(--card) 96%,transparent)}
 .ab-load i{display:block;width:52px;height:52px;margin:0 auto 18px;border-radius:50%;border:5px solid var(--line);border-top-color:var(--acc);animation:ab-spin .9s linear infinite}
 .ab-load h2{margin:0 0 8px;font:700 20px var(--hf)}.ab-load p{max-width:320px;margin:0;color:var(--mute)}.ab-load button{margin-top:20px}
-@keyframes ab-spin{to{transform:rotate(360deg)}}`;
+@keyframes ab-spin{to{transform:rotate(360deg)}}
+.ab-hero{padding:24px 20px;border-radius:20px;margin:0 0 16px;background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 30%,var(--card)),var(--card) 75%)}
+.ab-hero h1{margin:0 0 8px;font:800 clamp(26px,6vw,38px)/1.12 var(--hf);letter-spacing:-.02em}.ab-hero p{margin:0;max-width:48ch}
+.ab-grid{align-items:stretch}.ab-p{gap:12px}.ab-tag{margin:0;color:var(--mute);font-size:14px}
+.ab-day{font-size:13px;color:var(--mute);margin-top:-8px}
+.ab-p li b{display:inline}.ab-p li span{display:block;color:var(--mute);font-size:13px;margin-left:19px}
+.ab-p button{width:100%;min-height:46px}
+.ab-p.top{border:2px solid var(--acc);background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 18%,var(--card)),var(--card) 60%);box-shadow:0 10px 30px color-mix(in srgb,var(--acc) 25%,transparent)}
+.ab-flag{align-self:flex-start;background:var(--acc);color:#111;font-weight:800;font-size:12.5px;padding:4px 10px;border-radius:99px}
+.ab-tb{overflow-x:auto;margin:0 0 16px}.ab-tb table{width:100%;border-collapse:collapse;font-size:14px;text-align:center}
+.ab-tb th,.ab-tb td{padding:10px 6px;border-bottom:1px solid var(--line)}.ab-tb th:first-child,.ab-tb td:first-child{text-align:left}
+.ab-tb td:last-child,.ab-tb th:last-child{background:color-mix(in srgb,var(--acc) 12%,transparent);font-weight:700}
+@media(max-width:640px){.ab-p.top{order:-1}}
+.ab-bg{display:inline-block;vertical-align:middle;margin-left:6px;border-radius:99px;font:700 11px/1.5 var(--hf);white-space:nowrap}
+.ab-basic{padding:0 7px;border:1px solid var(--line);color:var(--mute)}
+.ab-plus{padding:2px 9px;background:linear-gradient(135deg,#4f6df5,#8b4fe0);color:#fff;font-size:12px}
+.ab-premium{padding:3px 11px;background:linear-gradient(135deg,#ffe27a,#f5a623 55%,#ffd35c);color:#3a2300;font-weight:800;font-size:12.5px;box-shadow:0 0 0 1px #fff3 inset,0 0 12px #f5a62399}
+.ab-big{display:table;margin:8px 0 0;font-size:15px;padding:5px 14px}.ab-basic.ab-big{font-size:13px}.ab-premium.ab-big{font-size:17px}
+.ab-mine{font-size:13px;color:var(--mute)}`;
   document.head.appendChild(st);
 }
 
@@ -173,11 +226,16 @@ function gateFiche(e, reopen, mode) {
 
 /* ---------- page « Abonnement » ---------- */
 const fdate = ms => new Date(ms).toLocaleDateString('fr-FR', {day: 'numeric', month: 'long', year: 'numeric'});
-const feat = p => [
-  [true, p.fiches === Infinity ? 'Toutes les fiches d’exercice' : `${p.fiches} fiches d’exercice au choix`],
-  [true, p.pesees === Infinity ? 'Pesées illimitées' : `${p.pesees} pesées par mois`],
-  [p.assistant, p.assistant ? 'Assistant de séance' : 'Assistant de séance']
-].map(([ok, t]) => `<li class="${ok ? '' : 'no'}">${esc(t)}</li>`).join('');
+const PITCH = {
+  basic:   ['Pour bien démarrer', [['10 fiches d’exercice', 'Choisis les mouvements que tu veux maîtriser.'], ['3 pesées par mois', 'Garde un œil sur ton évolution.']]],
+  plus:    ['Pour progresser chaque semaine', [['25 fiches d’exercice', 'De quoi varier tes séances.'], ['5 pesées par mois', 'Un suivi plus régulier.']]],
+  premium: ['Tout WeakGym, sans limite', [['Toutes les fiches', 'Tout le catalogue, sans avoir à choisir.'], ['Pesées illimitées', 'Suis ton poids aussi souvent que tu veux.'], ['Assistant de séance', 'Il génère tes séances, explique les mouvements et calcule ton 1RM.']]]
+};
+const feat = k => PITCH[k][1].map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')
+  + (PLANS[k].assistant ? '' : '<li class="no">Assistant de séance</li>');
+const table = () => `<div class="card ab-tb"><h2>Compare en un coup d’œil</h2><table><tr><th></th><th>Gratuit</th><th>Essentiel</th><th>Plus</th><th>Premium</th></tr>${
+  [['Fiches', 'fiches'], ['Pesées / mois', 'pesees'], ['Assistant', 'assistant']].map(([n, key]) => `<tr><td>${n}</td>${['free', ...ORDER].map(k => {
+    const v = PLANS[k][key]; return `<td>${v === Infinity ? 'Illimité' : v === true ? '✓' : v === false ? '–' : v}</td>`; }).join('')}</tr>`).join('')}</table></div>`;
 
 async function page(id) {
   app.innerHTML = '<p class="mute">Chargement…</p>';
@@ -202,11 +260,19 @@ async function page(id) {
     : sub.status === 'past_due' ? `Paiement en attente. Accès jusqu’au ${fdate(sub.until)}.`
     : `Actif jusqu’au ${fdate(sub.until)}, renouvelé automatiquement.`;
   const cards = ORDER.map(k => {
-    const p = PLANS[k], mine = cur === k;
-    return `<div class="ab-p ${mine ? 'me' : ''}"><h3>${esc(p.name)}</h3><div class="ab-pr">${p.price} €<small> / mois</small></div><ul>${feat(p)}</ul>
-      <button type="button" data-pl="${k}" ${mine || adm || S.vip ? 'disabled' : ''} class="${mine ? 'alt' : ''}">${mine ? 'Ta formule actuelle' : adm ? 'Admin : gratuit' : S.vip ? 'Inclus avec ton badge' : 'Choisir ' + esc(p.name)}</button></div>`;
+    const p = PLANS[k], mine = cur === k, top = k === 'premium';
+    const day = (p.price / 30).toFixed(2).replace('.', ',');
+    return `<div class="ab-p ${top ? 'top' : ''} ${mine ? 'me' : ''}">${top ? '<span class="ab-flag">Le plus complet</span>' : ''}<h3>${esc(p.name)}</h3><p class="ab-tag">${PITCH[k][0]}</p>
+      <div class="ab-mine">Ton badge : ${badgeHtml(k)}</div>
+      <div class="ab-pr">${p.price} €<small> / mois</small></div><div class="ab-day">environ ${day} € par jour</div><ul>${feat(k)}</ul>
+      <button type="button" data-pl="${k}" ${mine || adm || S.vip ? 'disabled' : ''} class="${mine ? 'alt' : ''}">${mine ? 'Ta formule actuelle' : adm ? 'Admin : gratuit' : S.vip ? 'Inclus avec ton badge' : top ? 'Passer en Premium' : 'Choisir ' + esc(p.name)}</button></div>`;
   }).join('');
-  app.innerHTML = `<h1>Abonnement</h1>${banner}
+  const hero = cur === 'premium' || adm ? ['Tu as tout débloqué', 'Toutes les fiches, les pesées illimitées et l’assistant sont à toi.']
+    : ['Entraîne-toi en sachant quoi faire', 'Débloque plus de fiches, suis ton poids de plus près et, en Premium, laisse l’assistant préparer tes séances.'];
+  app.innerHTML = `${banner}<div class="ab-hero"><h1>${hero[0]}</h1><p>${hero[1]}</p></div>
+    <div class="ab-grid">${cards}</div>
+    <p id="aber" class="err" hidden></p>
+    ${table()}
     <div class="card ab-cur"><h2>${esc(planName())}</h2><p class="mute" style="margin:0">${esc(status)}</p>
       <div class="ab-use">
         <div><div class="ab-u"><span>Fiches d’exercice débloquées</span><b>${Number.isFinite(lf) ? uf + ' / ' + lf : 'Illimité'}</b></div>${bar(uf, lf)}</div>
@@ -214,8 +280,6 @@ async function page(id) {
         <div class="ab-u"><span>Assistant de séance</span><b>${assistOk() ? 'Inclus' : 'Non inclus'}</b></div>
       </div>
       ${!adm && sub && sub.src === 'stripe' && sub.cust ? '<p style="margin:14px 0 0"><button class="alt" id="abm" type="button">Gérer mon abonnement</button></p>' : ''}</div>
-    <div class="ab-grid">${cards}</div>
-    <p id="aber" class="err" hidden></p>
     <p class="ab-leg">Paiement sécurisé par Stripe : carte bancaire, Google Pay ou PayPal. WeakGym ne voit jamais tes données bancaires. Abonnement mensuel renouvelé automatiquement, résiliable à tout moment depuis « Gérer mon abonnement ».</p>
     ${adm ? '' : `<details class="ab-code"><summary>J’ai un code bêta</summary><div class="row nowrap" style="margin-top:10px"><input id="abc" autocomplete="off" autocapitalize="characters" placeholder="Code" aria-label="Code bêta"><button id="abg" type="button">Activer</button></div></details>`}`;
 
@@ -258,6 +322,8 @@ function vipButtons() {
         try {
           const ref = db.collection('vip').doc(id);
           await (has ? ref.delete() : ref.set({uid: id, at: Date.now(), by: user.uid}));
+          const bg = db.collection('planBadge').doc(id);
+          await (has ? bg.delete() : bg.set({plan: 'premium', until: 0}));
           toast(has ? 'Badge Premium retiré.' : 'Badge Premium donné.');
         } catch (e) { toast('Impossible, vérifie les règles Firestore.'); }
         b.disabled = false;
@@ -268,7 +334,8 @@ function vipButtons() {
     if (b.textContent !== label) b.textContent = label;   // évite de relancer l'observateur en boucle
   });
 }
-new MutationObserver(vipButtons).observe(document.body, {childList: true, subtree: true});
+window.addEventListener('hashchange', decorate);
+new MutationObserver(() => { vipButtons(); decorate(); }).observe(document.body, {childList: true, subtree: true});
 
 window.wgAbo = {page, gateFiche, weighGate, assistGate, paywall, plan, label: () => planName(), ready: () => S.ready, PLANS};
 })();
