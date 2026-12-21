@@ -20,6 +20,15 @@
 const UPDATES = [
   {
     date: '2026-12-21',
+    title: 'Nouveaux badges à débloquer',
+    items: [
+      ['Badges', 'Quatre nouveaux badges à gagner avec tes quêtes : Machine, Mental d’acier, Tirelire et Vétéran.'],
+      ['Badges', 'Depuis ton profil, choisis les badges que tu veux afficher.'],
+      ['Quêtes', 'Correction des quêtes « 10 séances » et « 10 pesées » qui ne pouvaient pas être récupérées.']
+    ]
+  },
+  {
+    date: '2026-12-21',
     title: 'Les abonnements arrivent',
     items: [
       ['Abonnement', 'Trois formules : Essentiel à 1 €, Plus à 5 € et Premium à 10 € par mois, avec paiement sécurisé par Stripe et résiliation à tout moment.'],
