@@ -19,6 +19,16 @@
 
 const UPDATES = [
   {
+    date: '2026-12-21',
+    title: 'Les abonnements arrivent',
+    items: [
+      ['Abonnement', 'Trois formules : Essentiel à 1 €, Plus à 5 € et Premium à 10 € par mois, avec paiement sécurisé par Stripe et résiliation à tout moment.'],
+      ['Abonnement', 'Plus de fiches d’exercice et de pesées selon ta formule. En Premium, tout est illimité et l’assistant de séance est inclus.'],
+      ['Abonnement', 'Nouvelle page pour comparer les formules, fenêtres plus claires quand une option est bloquée et écran d’attente pendant l’activation.'],
+      ['Badges', 'Affiche ton badge Essentiel, Plus ou Premium à côté de ton nom. Le Premium peut aussi être offert par l’équipe.']
+    ]
+  },
+  {
     date: '2026-12-20',
     title: 'Fiche en pop-up et charges plus simples',
     items: [
