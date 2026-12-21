@@ -12,7 +12,7 @@
 (() => {
 'use strict';
 
-const API = 'https://weakgym-abo.REMPLACE-PAR-TON-COMPTE.workers.dev';   // adresse du Worker « abonnements » (voir abonnement-installation.md)
+const API = 'https://weakgym-abo.albanmc29.workers.dev';   // adresse du Worker « abonnements » (voir abonnement-installation.md)
 
 const PLANS = {
   free:    {name: 'Gratuit',   price: 0,  fiches: 3,        pesees: 2,        assistant: false},
