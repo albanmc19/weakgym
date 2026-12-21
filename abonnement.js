@@ -80,9 +80,28 @@ if (!document.getElementById('abo-style')) {
 .ab-p li.no{color:var(--mute)}.ab-p li.no::before{content:'–';color:var(--mute)}
 .ab-leg{font-size:13px;color:var(--mute);margin:8px 0 0}
 .ab-code{margin-top:16px}.ab-code summary{cursor:pointer;color:var(--mute);font-size:14px}
-.ab-lk{text-align:center;padding:4px 0}.ab-lk .ico{font-size:34px;line-height:1}`;
+.ab-lk{text-align:center;padding:4px 0}.ab-lk .ico{font-size:34px;line-height:1}
+.ab-load{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;background:color-mix(in srgb,var(--card) 96%,transparent)}
+.ab-load i{display:block;width:52px;height:52px;margin:0 auto 18px;border-radius:50%;border:5px solid var(--line);border-top-color:var(--acc);animation:ab-spin .9s linear infinite}
+.ab-load h2{margin:0 0 8px;font:700 20px var(--hf)}.ab-load p{max-width:320px;margin:0;color:var(--mute)}.ab-load button{margin-top:20px}
+@keyframes ab-spin{to{transform:rotate(360deg)}}`;
   document.head.appendChild(st);
 }
+
+/* ---------- écran d'attente ---------- */
+let box = null, slow = 0;
+function hideLoad() { clearTimeout(slow); if (box) box.remove(); box = null; }
+function showLoad(kind, title, text, closable) {
+  if (box && box.dataset.kind === kind) return;   // déjà affiché : on ne relance pas le minuteur
+  hideLoad();
+  box = document.createElement('div'); box.className = 'ab-load'; box.dataset.kind = kind; box.setAttribute('role', 'status');
+  box.innerHTML = `<div><i></i><h2>${esc(title)}</h2><p>${esc(text)}</p>${closable ? '<button class="alt" type="button">Fermer</button>' : ''}</div>`;
+  if (closable) box.querySelector('button').onclick = () => { box.style.display = 'none'; };
+  document.body.appendChild(box);
+}
+const prevPlan = v => { try { if (v === undefined) return sessionStorage.getItem('abPrev'); if (v === null) sessionStorage.removeItem('abPrev'); else sessionStorage.setItem('abPrev', v); } catch (e) {} return null; };
+window.addEventListener('hashchange', () => { if (!/^#\/abonnement\/ok/.test(location.hash)) hideLoad(); });
+window.addEventListener('pageshow', e => { if (e.persisted) { hideLoad(); if (/^#\/abonnement/.test(location.hash) && typeof route === 'function') route(); } });   // retour arrière depuis Stripe
 
 /* ---------- fenêtre « réservé aux abonnés » ---------- */
 const COPY = {
@@ -167,7 +186,11 @@ async function page(id) {
   try { const ym = today().slice(0, 7); used = (await db.collection('weights').where('uid', '==', user.uid).get()).docs.filter(d => String(d.data().date).slice(0, 7) === ym).length; } catch (e) {}
   const lf = lim('fiches'), lp = lim('pesees'), uf = unlockedIds().length;
   const bar = (n, L) => (Number.isFinite(L) ? `<div class="ab-bar"><i style="width:${Math.min(100, Math.round(n / Math.max(L, 1) * 100))}%"></i></div>` : '');
-  const waiting = id === 'ok' && cur === 'free';
+  const waiting = id === 'ok' && !adm && (cur === 'free' || cur === prevPlan());   // formule pas encore mise à jour
+  if (waiting) {
+    showLoad('wait', 'Abonnement en cours d’activation', 'Vérification du paiement, cela peut prendre un petit moment.');
+    if (!slow) slow = setTimeout(() => { if (box) { hideLoad(); showLoad('slow', 'C’est plus long que prévu', 'Si tu as payé, ne paie pas une deuxième fois : actualise la page dans un instant.', true); box.dataset.kind = 'wait'; } }, 30000);
+  } else { hideLoad(); slow = 0; if (id === 'ok') prevPlan(null); }
   const banner = waiting ? '<div class="ab-ban wait" role="status">Paiement reçu ? Vérification auprès de Stripe en cours…</div>'
     : id === 'ok' ? `<div class="ab-ban" role="status">Merci ! Ton abonnement <b>${esc(planName())}</b> est actif.</div>`
     : id === 'annule' ? '<div class="ab-ban wait" role="status">Paiement annulé : rien n’a été débloqué ni débité.</div>' : '';
@@ -197,8 +220,9 @@ async function page(id) {
   const er = $('#aber'), fail = e => { er.textContent = e.message || 'Erreur'; er.hidden = false; };
   app.querySelectorAll('[data-pl]').forEach(b => b.onclick = async () => {
     er.hidden = true; b.disabled = true;
+    prevPlan(cur); showLoad('pay', 'Ouverture du paiement', 'Redirection vers Stripe, patiente quelques secondes.');
     try { const r = await post('/abo/checkout', {plan: b.dataset.pl}); location.href = r.url; }
-    catch (e) { fail(e); b.disabled = false; }
+    catch (e) { hideLoad(); fail(e); b.disabled = false; }
   });
   const mg = $('#abm'); if (mg) mg.onclick = async () => { er.hidden = true; mg.disabled = true; try { location.href = (await post('/abo/portal')).url; } catch (e) { fail(e); mg.disabled = false; } };
   const bg = $('#abg'); if (bg) bg.onclick = async () => {
@@ -208,7 +232,7 @@ async function page(id) {
     catch (e) { fail(e); }
     bg.disabled = false;
   };
-  if (waiting) setTimeout(() => { if (/^#\/abonnement\/ok/.test(location.hash) && active() === 'free') post('/abo/refresh').catch(() => {}); }, 5000);   // si le webhook tarde, le serveur redemande lui-même à Stripe
+  if (waiting) setTimeout(() => { if (/^#\/abonnement\/ok/.test(location.hash) && (active() === 'free' || active() === prevPlan())) post('/abo/refresh').catch(() => {}); }, 5000);   // si le webhook tarde, le serveur redemande lui-même à Stripe
 }
 
 window.wgAbo = {page, gateFiche, weighGate, assistGate, paywall, plan, label: () => planName(), ready: () => S.ready, PLANS};
