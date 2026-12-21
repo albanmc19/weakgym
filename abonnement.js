@@ -24,7 +24,7 @@ const ORDER = ['basic', 'plus', 'premium'];
 
 /* ---------- état : abonnement + fiches débloquées (mis à jour en direct) ---------- */
 const S = {uid: null, sub: null, unlock: {ids: []}, loaded: false, off: [], ready: Promise.resolve()};
-const active = () => (S.sub && S.sub.until > Date.now() && PLANS[S.sub.plan] ? S.sub.plan : 'free');
+const active = () => (S.vip ? 'premium' : S.sub && S.sub.until > Date.now() && PLANS[S.sub.plan] ? S.sub.plan : 'free');
 const plan = () => (typeof isAdmin !== 'undefined' && isAdmin ? 'admin' : active());
 const lim = k => (plan() === 'admin' ? Infinity : PLANS[plan()][k]);
 const planName = () => (plan() === 'admin' ? 'Administrateur' : PLANS[plan()].name);
@@ -37,11 +37,12 @@ function changed() { if (S.loaded && /^#\/abonnement/.test(location.hash || '') 
 
 function start(u) {
   S.off.forEach(f => { try { f(); } catch (e) {} }); S.off = [];
-  S.uid = u ? u.uid : null; S.sub = null; S.unlock = {ids: []}; S.loaded = false;
+  S.uid = u ? u.uid : null; S.sub = null; S.vip = false; S.unlock = {ids: []}; S.loaded = false;
   if (!u) { S.ready = Promise.resolve(); return; }
-  let left = 2, res; S.ready = new Promise(r => { res = r; });
+  let left = 3, res; S.ready = new Promise(r => { res = r; });
   const one = () => { let d = false; return () => { if (d) return; d = true; if (--left === 0) { S.loaded = true; res(); } }; };
-  const a = one(), b = one();
+  const a = one(), b = one(), c = one();
+  S.off.push(db.collection('vip').doc(u.uid).onSnapshot(d => { S.vip = d.exists; c(); changed(); }, () => { S.vip = false; c(); }));
   S.off.push(db.collection('subs').doc(u.uid).onSnapshot(d => { S.sub = d.exists ? d.data() : null; a(); changed(); }, () => { S.sub = null; a(); }));
   S.off.push(db.collection('subUnlock').doc(u.uid).onSnapshot(d => { S.unlock = d.exists && Array.isArray(d.data().ids) ? d.data() : {ids: []}; b(); }, () => { S.unlock = {ids: []}; b(); }));
 }
@@ -195,6 +196,7 @@ async function page(id) {
     : id === 'ok' ? `<div class="ab-ban" role="status">Merci ! Ton abonnement <b>${esc(planName())}</b> est actif.</div>`
     : id === 'annule' ? '<div class="ab-ban wait" role="status">Paiement annulé : rien n’a été débloqué ni débité.</div>' : '';
   const status = adm ? 'Accès illimité : tu es administrateur, tu n’as jamais besoin de payer.'
+    : S.vip ? '👑 Badge Premium : accès complet offert, sans paiement.' + (sub && sub.src === 'stripe' && sub.until > Date.now() ? ' Tu as aussi un abonnement payant : tu peux l’arrêter ci-dessous.' : '')
     : cur === 'free' ? 'Tu utilises la formule gratuite.'
     : sub.src === 'beta' ? `Code bêta actif jusqu’au ${fdate(sub.until)}.`
     : sub.status === 'past_due' ? `Paiement en attente. Accès jusqu’au ${fdate(sub.until)}.`
@@ -202,7 +204,7 @@ async function page(id) {
   const cards = ORDER.map(k => {
     const p = PLANS[k], mine = cur === k;
     return `<div class="ab-p ${mine ? 'me' : ''}"><h3>${esc(p.name)}</h3><div class="ab-pr">${p.price} €<small> / mois</small></div><ul>${feat(p)}</ul>
-      <button type="button" data-pl="${k}" ${mine || adm ? 'disabled' : ''} class="${mine ? 'alt' : ''}">${mine ? 'Ta formule actuelle' : adm ? 'Admin : gratuit' : 'Choisir ' + esc(p.name)}</button></div>`;
+      <button type="button" data-pl="${k}" ${mine || adm || S.vip ? 'disabled' : ''} class="${mine ? 'alt' : ''}">${mine ? 'Ta formule actuelle' : adm ? 'Admin : gratuit' : S.vip ? 'Inclus avec ton badge' : 'Choisir ' + esc(p.name)}</button></div>`;
   }).join('');
   app.innerHTML = `<h1>Abonnement</h1>${banner}
     <div class="card ab-cur"><h2>${esc(planName())}</h2><p class="mute" style="margin:0">${esc(status)}</p>
@@ -234,6 +236,39 @@ async function page(id) {
   };
   if (waiting) setTimeout(() => { if (/^#\/abonnement\/ok/.test(location.hash) && (active() === 'free' || active() === prevPlan())) post('/abo/refresh').catch(() => {}); }, 5000);   // si le webhook tarde, le serveur redemande lui-même à Stripe
 }
+
+/* ---------- badge Premium : boutons dans la page « Inscrits » (admin seulement) ---------- */
+let vips = null;   // identifiants des membres qui ont le badge
+function vipButtons() {
+  if (!/^#\/inscrits/.test(location.hash) || typeof isAdmin === 'undefined' || !isAdmin) return;
+  if (!vips) {
+    vips = new Set(); let first = true;
+    db.collection('vip').onSnapshot(q => { vips = new Set(q.docs.map(d => d.id)); first = false; vipButtons(); },
+      () => { vips = null; if (first) toast('Badge Premium : publie les nouvelles règles Firestore.'); first = false; });
+  }
+  document.querySelectorAll('[data-bl]').forEach(bl => {
+    const id = bl.dataset.bl;
+    let b = bl.parentNode.querySelector('[data-vip]');
+    if (!b) {
+      b = document.createElement('button'); b.type = 'button'; b.className = 'alt'; b.dataset.vip = id;
+      b.onclick = async () => {
+        const has = vips && vips.has(id);
+        if (!confirm(has ? 'Retirer le badge Premium à ce membre ?' : 'Donner le badge Premium (gratuit tant que tu ne le retires pas) ?')) return;
+        b.disabled = true;
+        try {
+          const ref = db.collection('vip').doc(id);
+          await (has ? ref.delete() : ref.set({uid: id, at: Date.now(), by: user.uid}));
+          toast(has ? 'Badge Premium retiré.' : 'Badge Premium donné.');
+        } catch (e) { toast('Impossible, vérifie les règles Firestore.'); }
+        b.disabled = false;
+      };
+      bl.parentNode.appendChild(b);
+    }
+    const label = vips && vips.has(id) ? '👑 Retirer Premium' : 'Donner Premium';
+    if (b.textContent !== label) b.textContent = label;   // évite de relancer l'observateur en boucle
+  });
+}
+new MutationObserver(vipButtons).observe(document.body, {childList: true, subtree: true});
 
 window.wgAbo = {page, gateFiche, weighGate, assistGate, paywall, plan, label: () => planName(), ready: () => S.ready, PLANS};
 })();
