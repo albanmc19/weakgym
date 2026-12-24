@@ -41,7 +41,7 @@ function start(u) {
   S.uid = u ? u.uid : null; S.sub = null; S.vip = false; S.unlock = {ids: []}; S.loaded = false;
   if (!u) { S.ready = Promise.resolve(); return; }
   let left = 3, res; S.ready = new Promise(r => { res = r; });
-  const one = () => { let d = false; return () => { if (d) return; d = true; if (--left === 0) { S.loaded = true; res(); syncBadge(); } }; };
+  const one = () => { let d = false; return () => { if (d) return; d = true; if (--left === 0) { S.loaded = true; res(); syncBadge(); setTimeout(promoToast, 2500); } }; };
   const a = one(), b = one(), c = one();
   S.off.push(db.collection('planBadge').onSnapshot(q => { badges = new Map(q.docs.map(d => [d.id, d.data()])); syncBadge(); decorate(); }, () => { badges = null; }));
   S.off.push(db.collection('vip').doc(u.uid).onSnapshot(d => { S.vip = d.exists; c(); changed(); }, () => { S.vip = false; c(); }));
@@ -545,6 +545,41 @@ async function dash() {
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   drawRange(); drawChart(); drawList();
+}
+
+/* ---------- pop-up de promo (Noël) : proposée aux membres sans abonnement, une fois par jour ----------
+   S'affiche tant qu'au moins une formule a un ancien prix (champ « was » dans PLANS). Pour arrêter la promo : retirer les « was ». */
+if (!document.getElementById('abp-style')) {
+  const st = document.createElement('style'); st.id = 'abp-style';
+  st.textContent = `
+.abp{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));z-index:99998;width:min(440px,calc(100vw - 24px));transform:translate(-50%,-140%);transition:transform .45s cubic-bezier(.2,.9,.3,1.1);display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;border-radius:18px;background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 26%,var(--card)),var(--card) 70%);border:1px solid color-mix(in srgb,var(--acc) 55%,var(--line));box-shadow:var(--sh);color:var(--ink);cursor:pointer;font-family:inherit}
+.abp.on{transform:translate(-50%,0)}
+.abp .e{font-size:28px;line-height:1}.abp .t{flex:1;min-width:0;text-align:left}.abp b{display:block;font:800 15px var(--hf)}.abp span{display:block;font-size:13.5px;color:var(--mute);margin-top:1px}
+.abp .go{font-weight:800;font-size:13.5px;color:var(--acc);white-space:nowrap}
+.abp .x{flex:0 0 auto;width:30px;height:30px;min-height:0;padding:0;border-radius:50%;border:0;background:var(--soft);color:var(--mute);font-size:16px;line-height:1;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.abp{transition:none}}`;
+  document.head.appendChild(st);
+}
+function promoToast() {
+  try {
+    if (!S.loaded || !S.uid || plan() !== 'free' || document.querySelector('.abp') || document.body.classList.contains('onb')) return;
+    if (/^#\/(abonnement|seance)/.test(location.hash || '')) return;   // pas pendant une séance ni sur la page d'abonnement
+    const promo = ORDER.filter(k => PLANS[k].was); if (!promo.length) return;
+    const key = new Date().toISOString().slice(0, 10);
+    try { if (localStorage.getItem('abPromo') === key) return; } catch (e) {}
+    const best = promo[promo.length - 1], b = document.createElement('div');
+    b.className = 'abp'; b.setAttribute('role', 'status'); b.tabIndex = 0;
+    b.innerHTML = `<div class="e" aria-hidden="true">🎄</div><div class="t"><b>Promo de Noël</b><span>${esc(PLANS[best].name)} à ${px(PLANS[best].price)} € au lieu de ${px(PLANS[best].was)} €, et dès ${px(PLANS.basic.price)} € / mois pour les autres.</span></div><span class="go">Voir ›</span><button class="x" type="button" aria-label="Fermer">✕</button>`;
+    let tm = 0; const close = () => { clearTimeout(tm); b.classList.remove('on'); setTimeout(() => b.remove(), 500); };
+    const arm = () => { clearTimeout(tm); tm = setTimeout(close, 9000); };
+    b.onclick = e => { if (e.target.closest('.x')) { close(); return; } close(); location.hash = '#/abonnement'; };
+    b.onkeydown = e => { if (e.key === 'Enter') b.click(); };
+    b.onmouseenter = () => clearTimeout(tm); b.onmouseleave = arm;
+    document.body.appendChild(b);
+    requestAnimationFrame(() => requestAnimationFrame(() => b.classList.add('on')));
+    arm();
+    try { localStorage.setItem('abPromo', key); } catch (e) {}
+  } catch (e) {}
 }
 
 /* ---------- badge Premium : boutons dans la page « Inscrits » (admin seulement) ---------- */
