@@ -1,4 +1,4 @@
-/* WeakGym — Abonnements (Essentiel 1 € · Plus 5 € · Premium 10 €).
+/* WeakGym — Abonnements (Essentiel 1 € · Plus 2,99 € · Premium 4,90 € : promo de Noël).
    Fichier à part, chargé par index.html après boutique.js. S'appuie sur les variables globales du site
    (user, db, auth, app, esc, isAdmin, today, route…) et sur window.wcApi (fenêtres et messages de boutique.js).
 
@@ -17,10 +17,11 @@ const API = 'https://weakgym-abo.albanmc29.workers.dev';   // adresse du Worker 
 const PLANS = {
   free:    {name: 'Gratuit',   price: 0,  fiches: 3,        pesees: 2,        assistant: false},
   basic:   {name: 'Essentiel', price: 1,  fiches: 10,       pesees: 3,        assistant: false},
-  plus:    {name: 'Plus',      price: 5,  fiches: 25,       pesees: 5,        assistant: false},
-  premium: {name: 'Premium',   price: 10, fiches: Infinity, pesees: Infinity, assistant: true}
+  plus:    {name: 'Plus',      price: 2.99, was: 5,  fiches: 25,       pesees: 5,        assistant: false},
+  premium: {name: 'Premium',   price: 4.9, was: 10, fiches: Infinity, pesees: Infinity, assistant: true}
 };
 const ORDER = ['basic', 'plus', 'premium'];
+const px = n => Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',');   // 4.9 → « 4,90 »
 
 /* ---------- état : abonnement + fiches débloquées (mis à jour en direct) ---------- */
 const S = {uid: null, sub: null, unlock: {ids: []}, loaded: false, off: [], ready: Promise.resolve()};
@@ -138,7 +139,9 @@ if (!document.getElementById('abo-style')) {
 .ab-plus{padding:2px 9px;background:linear-gradient(135deg,#4f6df5,#8b4fe0);color:#fff;font-size:12px}
 .ab-premium{padding:3px 11px;background:linear-gradient(135deg,#ffe27a,#f5a623 55%,#ffd35c);color:#3a2300;font-weight:800;font-size:12.5px;box-shadow:0 0 0 1px #fff3 inset,0 0 12px #f5a62399}
 .ab-big{display:table;margin:8px 0 0;font-size:15px;padding:5px 14px}.ab-basic.ab-big{font-size:13px}.ab-premium.ab-big{font-size:17px}
-.ab-mine{font-size:13px;color:var(--mute)}`;
+.ab-mine{font-size:13px;color:var(--mute)}
+.ab-was{font:600 18px var(--hf);color:var(--mute);margin-right:4px}
+.ab-promo{align-self:flex-start;margin-top:-6px;font-size:12.5px;font-weight:800;color:var(--ok)}`;
   document.head.appendChild(st);
 }
 
@@ -166,7 +169,7 @@ const COPY = {
 function paywall(feature, n) {
   const c = COPY[feature], nx = nextPlan(feature, lim(feature === 'pesees' ? 'pesees' : 'fiches')), d = typeof c.d === 'function' ? c.d(n) : c.d;
   const m = sheet(`<div class="ab-lk"><div class="ico" aria-hidden="true">🔒</div><h2 style="margin:8px 0 6px">${esc(c.t)}</h2><p class="mute" style="margin:0 0 4px">${esc(d)}</p>
-    ${nx ? `<p style="margin:10px 0 0"><b>${esc(PLANS[nx].name)}</b> · ${PLANS[nx].price} €/mois</p>` : ''}</div>
+    ${nx ? `<p style="margin:10px 0 0"><b>${esc(PLANS[nx].name)}</b> · ${px(PLANS[nx].price)} €/mois</p>` : ''}</div>
     <p class="row" style="margin:16px 0 0"><button class="alt" id="abx" type="button">Plus tard</button><button id="abv" type="button">Voir les abonnements</button></p>`);
   m.q('#abx').onclick = m.close; m.q('#abv').onclick = () => { m.close(); location.hash = '#/abonnement'; };
 }
@@ -265,7 +268,7 @@ async function page(id) {
     const day = (p.price / 30).toFixed(2).replace('.', ',');
     return `<div class="ab-p ${top ? 'top' : ''} ${mine ? 'me' : ''}">${top ? '<span class="ab-flag">Le plus complet</span>' : ''}<h3>${esc(p.name)}</h3><p class="ab-tag">${PITCH[k][0]}</p>
       <div class="ab-mine">Ton badge : ${badgeHtml(k)}</div>
-      <div class="ab-pr">${p.price} €<small> / mois</small></div><div class="ab-day">environ ${day} € par jour</div><ul>${feat(k)}</ul>
+      <div class="ab-pr">${p.was ? `<s class="ab-was">${px(p.was)} €</s> ` : ''}${px(p.price)} €<small> / mois</small></div>${p.was ? '<span class="ab-promo">Promo de Noël 🎄</span>' : ''}<div class="ab-day">environ ${day} € par jour</div><ul>${feat(k)}</ul>
       <button type="button" data-pl="${k}" ${mine || adm || S.vip ? 'disabled' : ''} class="${mine ? 'alt' : ''}">${mine ? 'Ta formule actuelle' : adm ? 'Admin : gratuit' : S.vip ? 'Inclus avec ton badge' : top ? 'Passer en Premium' : 'Choisir ' + esc(p.name)}</button></div>`;
   }).join('');
   const hero = cur === 'premium' || adm ? ['Tu as tout débloqué', 'Toutes les fiches, les pesées illimitées et l’assistant sont à toi.']
@@ -482,7 +485,7 @@ async function dash() {
       <div class="dh-fl" id="dhf" role="group" aria-label="Filtrer"></div>
       <div class="dh-lh"><input id="dhq" type="search" placeholder="Rechercher un nom ou un e-mail" aria-label="Rechercher"><button class="alt" id="dhx" type="button">Exporter en CSV</button></div>
       <div id="dhl"></div></div>
-    <p class="ab-leg">Montants estimés d’après les prix affichés dans l’appli (Essentiel ${PLANS.basic.price} €, Plus ${PLANS.plus.price} €, Premium ${PLANS.premium.price} €). Les codes bêta et badges offerts ne rapportent rien. Les dates de paiement sont déduites de la fin de période de chaque abonnement ; le chiffre exact est dans ton tableau de bord Stripe.</p>`;
+    <p class="ab-leg">Montants estimés d’après les prix affichés dans l’appli (Essentiel ${px(PLANS.basic.price)} €, Plus ${px(PLANS.plus.price)} €, Premium ${px(PLANS.premium.price)} €). Les codes bêta et badges offerts ne rapportent rien. Les dates de paiement sont déduites de la fin de période de chaque abonnement ; le chiffre exact est dans ton tableau de bord Stripe.</p>`;
 
   /* --- graphique principal, façon « YouTube Studio » --- */
   const sum = (a, b) => pay.filter(e => e.t >= a && e.t < b).reduce((s, e) => s + e.v, 0), cnt = (a, b) => pay.filter(e => e.t >= a && e.t < b).length;
@@ -514,7 +517,7 @@ async function dash() {
   const rings = parts.filter(p => p.n).map(p => { const len = p.n / tot * C, s = `<circle cx="70" cy="70" r="50" fill="none" stroke="${COL[p.k]}" stroke-width="20" stroke-dasharray="${Math.max(len - 1.5, 0.5)} ${C}" stroke-dashoffset="${-acc}" transform="rotate(-90 70 70)"/>`; acc += len; return s; }).join('');
   $('#dhm').innerHTML = `<svg viewBox="0 0 140 140" role="img" aria-label="Répartition des membres par formule"><circle cx="70" cy="70" r="50" fill="none" stroke="var(--soft)" stroke-width="20"/>${rings}
       <text x="70" y="68" text-anchor="middle" style="font:800 24px var(--hf);fill:var(--ink)">${members}</text><text x="70" y="86" text-anchor="middle" class="dh-t">inscrits</text></svg>
-    <table><tr><th></th><th>Membres</th><th>Part</th><th>Revenu / mois</th></tr>${parts.map(p => `<tr><td><span class="dh-dt" style="background:${COL[p.k]}"></span>${p.k === 'free' ? 'Gratuit' : esc(PLANS[p.k].name) + ' · ' + PLANS[p.k].price + ' €'}</td><td><b>${p.n}</b></td><td>${Math.round(p.n / tot * 100)} %</td><td>${p.k === 'free' ? '–' : eur(p.rev)}</td></tr>`).join('')}</table>`;
+    <table><tr><th></th><th>Membres</th><th>Part</th><th>Revenu / mois</th></tr>${parts.map(p => `<tr><td><span class="dh-dt" style="background:${COL[p.k]}"></span>${p.k === 'free' ? 'Gratuit' : esc(PLANS[p.k].name) + ' · ' + px(PLANS[p.k].price) + ' €'}</td><td><b>${p.n}</b></td><td>${Math.round(p.n / tot * 100)} %</td><td>${p.k === 'free' ? '–' : eur(p.rev)}</td></tr>`).join('')}</table>`;
 
   /* --- liste des abonnés --- */
   const ok = r => filt === 'live' ? r.state !== 'expired' : filt === 'expired' ? r.state === 'expired' : filt === 'gift' ? r.src !== 'stripe' && r.state !== 'expired' : r.plan === filt && r.state !== 'expired';
@@ -531,7 +534,7 @@ async function dash() {
       const end = r.until ? (r.state === 'expired' ? 'Expiré le ' : 'Jusqu’au ') + fdate(r.until) : 'Sans date de fin';
       return `<div class="dh-r"><div class="dh-av" style="background:${COL[r.plan]}" aria-hidden="true">${esc((r.name.trim()[0] || '?').toUpperCase())}</div>
         <div class="dh-i"><b>${esc(r.name)}</b>${badgeHtml(r.plan)}${st}<span>${esc(r.email || r.uid)}</span><span>${SRC[r.src]}${r.vip && r.src !== 'vip' ? ' · 👑 badge offert' : ''} · ${end}</span></div>
-        <div class="dh-p">${r.src === 'stripe' ? PLANS[r.plan].price + ' €<small>par mois</small>' : 'Offert'}</div></div>`;
+        <div class="dh-p">${r.src === 'stripe' ? px(PLANS[r.plan].price) + ' €<small>par mois</small>' : 'Offert'}</div></div>`;
     }).join('') : '<p class="mute" style="margin:0">Personne dans cette catégorie.</p>';
   };
   $('#dhq').oninput = e => { qry = e.target.value; drawList(); };
