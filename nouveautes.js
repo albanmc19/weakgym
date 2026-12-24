@@ -19,6 +19,14 @@
 
 const UPDATES = [
   {
+    date: '2026-12-24',
+    title: 'Promo de Noël sur les abonnements',
+    items: [
+      ['Abonnement', 'Pour Noël, Plus passe à 2,99 € et Premium à 4,90 € par mois. Essentiel reste à 1 €.'],
+      ['Abonnement', 'Les anciens prix sont barrés sur la page Abonnement, et une petite notification te propose la promo si tu n’as pas encore de formule.']
+    ]
+  },
+  {
     date: '2026-12-21',
     title: 'Nouveaux badges à débloquer',
     items: [
