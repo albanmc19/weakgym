@@ -21,7 +21,8 @@ const PLANS = {
   premium: {name: 'Premium',   price: 4.9, was: 10, fiches: Infinity, pesees: Infinity, assistant: true}
 };
 const ORDER = ['basic', 'plus', 'premium'];
-const px = n => Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',');   // 4.9 → « 4,90 »
+const px = n => Number.isInteger(n) ? String(n) : n.toLocaleString((window.WG && WG.loc) || 'fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2});   // 4.9 → « 4,90 » (ou 4.90 en anglais)
+const pn = n => n === 'Plus' ? '<span data-notr>Plus</span>' : esc(n);   // « Plus » est un nom de formule : le moteur de langue ne doit pas le traduire par « More »
 
 /* ---------- état : abonnement + fiches débloquées (mis à jour en direct) ---------- */
 const S = {uid: null, sub: null, unlock: {ids: []}, loaded: false, off: [], ready: Promise.resolve()};
@@ -169,7 +170,7 @@ const COPY = {
 function paywall(feature, n) {
   const c = COPY[feature], nx = nextPlan(feature, lim(feature === 'pesees' ? 'pesees' : 'fiches')), d = typeof c.d === 'function' ? c.d(n) : c.d;
   const m = sheet(`<div class="ab-lk"><div class="ico" aria-hidden="true">🔒</div><h2 style="margin:8px 0 6px">${esc(c.t)}</h2><p class="mute" style="margin:0 0 4px">${esc(d)}</p>
-    ${nx ? `<p style="margin:10px 0 0"><b>${esc(PLANS[nx].name)}</b> · ${px(PLANS[nx].price)} €/mois</p>` : ''}</div>
+    ${nx ? `<p style="margin:10px 0 0"><b>${pn(PLANS[nx].name)}</b> · ${px(PLANS[nx].price)} €/mois</p>` : ''}</div>
     <p class="row" style="margin:16px 0 0"><button class="alt" id="abx" type="button">Plus tard</button><button id="abv" type="button">Voir les abonnements</button></p>`);
   m.q('#abx').onclick = m.close; m.q('#abv').onclick = () => { m.close(); location.hash = '#/abonnement'; };
 }
@@ -202,9 +203,9 @@ function gateFiche(e, reopen, mode) {
   if (ficheOk(e.id)) return false;
   const L = lim('fiches'), used = unlockedIds().length, left = Math.max(L - used, 0), nx = nextPlan('fiches', L);
   const inner = `<div class="ab-lk"><div class="ico" aria-hidden="true">🔒</div><h2 style="margin:8px 0 6px">Fiche à débloquer</h2>
-    <p class="mute" style="margin:0 0 4px">Avec la formule <b>${esc(planName())}</b>, tu choisis <b>${L}</b> fiche${L > 1 ? 's' : ''} d’exercice. Tu en as débloqué <b>${used}</b>.</p>
-    ${left > 0 ? `<p style="margin:10px 0 0">Débloquer <b>${esc(e.name)}</b> ? Il t’en restera ${left - 1}. Ce choix est définitif tant que tu gardes ta formule.</p>` : `<p style="margin:10px 0 0">Tu as utilisé toutes tes fiches.${nx ? ` La formule <b>${esc(PLANS[nx].name)}</b> en offre ${PLANS[nx].fiches === Infinity ? 'un accès illimité' : PLANS[nx].fiches}.` : ''}</p>`}</div>
-    <p class="row" style="margin:16px 0 0"><button class="alt" id="abx" type="button">${mode === 'page' ? 'Retour' : 'Fermer'}</button>${left > 0 ? '<button id="abu" type="button">Débloquer cette fiche</button>' : ''}<button class="alt" id="abv" type="button">Abonnements</button></p>`;
+    <p class="mute" style="margin:0 0 4px">Avec la formule ${esc(planName())}, tu choisis ${L} fiche${L > 1 ? 's' : ''} d’exercice. Tu en as débloqué ${used}.</p>
+    ${left > 0 ? `<p style="margin:10px 0 0">Débloquer « ${esc(e.name)} » ? Il t’en restera ${left - 1}. Ce choix est définitif tant que tu gardes ta formule.</p>` : `<p style="margin:10px 0 0">Tu as utilisé toutes tes fiches.</p>${nx ? `<p style="margin:6px 0 0">La formule ${esc(PLANS[nx].name)} en offre ${PLANS[nx].fiches === Infinity ? 'un accès illimité' : PLANS[nx].fiches}.</p>` : ''}`}</div>
+    <p class="row" style="margin:16px 0 0"><button class="alt" id="abx" type="button">${mode === 'page' ? 'Retour' : 'Fermer'}</button>${left > 0 ? '<button id="abu" type="button">Débloquer cette fiche</button>' : ''}<button class="alt" id="abv" type="button">Voir les abonnements</button></p>`;
   let q, close = () => {};
   if (mode === 'page') {
     app.innerHTML = `<div class="xd"><p style="margin:0 0 12px"><a class="link" href="#/exercices/${esc(e.cat || '')}" style="padding-left:0">‹ Catalogue</a></p><h1>${esc(e.name)}</h1><div class="card">${inner}</div></div>`;
@@ -228,7 +229,8 @@ function gateFiche(e, reopen, mode) {
 }
 
 /* ---------- page « Abonnement » ---------- */
-const fdate = ms => new Date(ms).toLocaleDateString('fr-FR', {day: 'numeric', month: 'long', year: 'numeric'});
+const loc = () => (window.WG && WG.loc) || 'fr-FR';
+const fdate = ms => new Date(ms).toLocaleDateString(loc(), {day: 'numeric', month: 'long', year: 'numeric'});
 const PITCH = {
   basic:   ['Pour bien démarrer', [['10 fiches d’exercice', 'Choisis les mouvements que tu veux maîtriser.'], ['3 pesées par mois', 'Garde un œil sur ton évolution.']]],
   plus:    ['Pour progresser chaque semaine', [['25 fiches d’exercice', 'De quoi varier tes séances.'], ['5 pesées par mois', 'Un suivi plus régulier.']]],
@@ -236,7 +238,7 @@ const PITCH = {
 };
 const feat = k => PITCH[k][1].map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')
   + (PLANS[k].assistant ? '' : '<li class="no">Assistant de séance</li>');
-const table = () => `<div class="card ab-tb"><h2>Compare en un coup d’œil</h2><table><tr><th></th><th>Gratuit</th><th>Essentiel</th><th>Plus</th><th>Premium</th></tr>${
+const table = () => `<div class="card ab-tb"><h2>Compare en un coup d’œil</h2><table><tr><th></th><th>Gratuit</th><th>Essentiel</th><th><span data-notr>Plus</span></th><th>Premium</th></tr>${
   [['Fiches', 'fiches'], ['Pesées / mois', 'pesees'], ['Assistant', 'assistant']].map(([n, key]) => `<tr><td>${n}</td>${['free', ...ORDER].map(k => {
     const v = PLANS[k][key]; return `<td>${v === Infinity ? 'Illimité' : v === true ? '✓' : v === false ? '–' : v}</td>`; }).join('')}</tr>`).join('')}</table></div>`;
 
@@ -255,7 +257,7 @@ async function page(id) {
     if (!slow) slow = setTimeout(() => { if (box) { hideLoad(); showLoad('slow', 'C’est plus long que prévu', 'Si tu as payé, ne paie pas une deuxième fois : actualise la page dans un instant.', true); box.dataset.kind = 'wait'; } }, 30000);
   } else { hideLoad(); slow = 0; if (id === 'ok') prevPlan(null); }
   const banner = waiting ? '<div class="ab-ban wait" role="status">Paiement reçu ? Vérification auprès de Stripe en cours…</div>'
-    : id === 'ok' ? `<div class="ab-ban" role="status">Merci ! Ton abonnement <b>${esc(planName())}</b> est actif.</div>`
+    : id === 'ok' ? `<div class="ab-ban" role="status">Merci ! Ton abonnement <b>${pn(planName())}</b> est actif.</div>`
     : id === 'annule' ? '<div class="ab-ban wait" role="status">Paiement annulé : rien n’a été débloqué ni débité.</div>' : '';
   const status = adm ? 'Accès illimité : tu es administrateur, tu n’as jamais besoin de payer.'
     : S.vip ? '👑 Badge Premium : accès complet offert, sans paiement.' + (sub && sub.src === 'stripe' && sub.until > Date.now() ? ' Tu as aussi un abonnement payant : tu peux l’arrêter ci-dessous.' : '')
@@ -265,8 +267,8 @@ async function page(id) {
     : `Actif jusqu’au ${fdate(sub.until)}, renouvelé automatiquement.`;
   const cards = ORDER.map(k => {
     const p = PLANS[k], mine = cur === k, top = k === 'premium';
-    const day = (p.price / 30).toFixed(2).replace('.', ',');
-    return `<div class="ab-p ${top ? 'top' : ''} ${mine ? 'me' : ''}">${top ? '<span class="ab-flag">Le plus complet</span>' : ''}<h3>${esc(p.name)}</h3><p class="ab-tag">${PITCH[k][0]}</p>
+    const day = (p.price / 30).toLocaleString(loc(), {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    return `<div class="ab-p ${top ? 'top' : ''} ${mine ? 'me' : ''}">${top ? '<span class="ab-flag">Le plus complet</span>' : ''}<h3>${pn(p.name)}</h3><p class="ab-tag">${PITCH[k][0]}</p>
       <div class="ab-mine">Ton badge : ${badgeHtml(k)}</div>
       <div class="ab-pr">${p.was ? `<s class="ab-was">${px(p.was)} €</s> ` : ''}${px(p.price)} €<small> / mois</small></div>${p.was ? '<span class="ab-promo">Promo de Noël 🎄</span>' : ''}<div class="ab-day">environ ${day} € par jour</div><ul>${feat(k)}</ul>
       <button type="button" data-pl="${k}" ${mine || adm || S.vip ? 'disabled' : ''} class="${mine ? 'alt' : ''}">${mine ? 'Ta formule actuelle' : adm ? 'Admin : gratuit' : S.vip ? 'Inclus avec ton badge' : top ? 'Passer en Premium' : 'Choisir ' + esc(p.name)}</button></div>`;
@@ -277,7 +279,7 @@ async function page(id) {
     <div class="ab-grid">${cards}</div>
     <p id="aber" class="err" hidden></p>
     ${table()}
-    <div class="card ab-cur"><h2>${esc(planName())}</h2><p class="mute" style="margin:0">${esc(status)}</p>
+    <div class="card ab-cur"><h2>${pn(planName())}</h2><p class="mute" style="margin:0">${esc(status)}</p>
       <div class="ab-use">
         <div><div class="ab-u"><span>Fiches d’exercice débloquées</span><b>${Number.isFinite(lf) ? uf + ' / ' + lf : 'Illimité'}</b></div>${bar(uf, lf)}</div>
         <div><div class="ab-u"><span>Pesées ce mois-ci</span><b>${Number.isFinite(lp) ? used + ' / ' + lp : 'Illimité'}</b></div>${bar(used, lp)}</div>
