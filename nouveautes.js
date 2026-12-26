@@ -19,6 +19,14 @@
 
 const UPDATES = [
   {
+    date: '2026-12-26',
+    title: 'Traductions bien plus complètes',
+    items: [
+      ['Langues', 'L’anglais, l’allemand, l’espagnol et le russe couvrent maintenant beaucoup plus de textes : menus, abonnements, propositions de séances, parrainage et cookies.'],
+      ['Langues', 'Le russe est mieux traduit, avec des phrases plus naturelles. Les dates et les prix s’affichent aussi dans ta langue.']
+    ]
+  },
+  {
     date: '2026-12-24',
     title: 'Promo de Noël sur les abonnements',
     items: [
