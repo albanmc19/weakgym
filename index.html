@@ -1473,7 +1473,7 @@ async function route() {
     if (page === 'propositions' && isAdmin) return await proposalsAdmin();
     if (page === 'admin' && isAdmin) return id ? await editSession(id === 'new' ? null : id, extra) : await adminList();
     await home(); return addInstall();
-  } catch (e) { app.innerHTML = `<div class="card">Erreur : ${esc(e.message)}</div>`; }
+  } catch (e) { console.error('Erreur de page', e); app.innerHTML = `<div class="card">Erreur : ${esc(e.message)}</div>`; }
 }
 
 async function all() {
