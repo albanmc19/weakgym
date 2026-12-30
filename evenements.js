@@ -1,3 +1,10 @@
+/* WeakGym — Événements selon la période de l'année (remplace noel.js).
+   Fichier à part, chargé par index.html APRÈS boutique.js et connexion.js.
+     · décembre          → calendrier de l'Avent (partie 1, inchangée)
+     · janvier → novembre → pass du mois (partie 2), avec un thème différent chaque mois
+
+══════════ 1. CALENDRIER DE L'AVENT (décembre) ══════════
+*/
 /* WeakGym — Calendrier de l'Avent (1er → 25 décembre) + badge « Noël WeakGym ».
    Fichier à part, chargé par index.html APRÈS boutique.js et connexion.js. Il s'appuie sur les variables globales
    du site (user, db, myProf, icon…) et sur window.wcApi exposé par boutique.js.
@@ -125,7 +132,7 @@ async function mount(el) {
   cur = {el, days};
   lastDom = dom();
   paint();
-  clearTimeout(midT); midT = setTimeout(() => { if (cur && document.body.contains(cur.el)) mount(cur.el); }, msToMidnight() + 1500);
+  clearTimeout(midT); midT = setTimeout(() => { if (cur && document.body.contains(cur.el)) window.wgEventMount(cur.el); }, msToMidnight() + 1500);
 }
 const availList = days => Array.from({length: Math.max(openable(), 0)}, (_, i) => i + 1).filter(n => !days.has(n));
 function paint() {
@@ -143,7 +150,7 @@ function paint() {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || lastDom === -2 || dom() === lastDom) return;
-  if (cur && document.body.contains(cur.el)) mount(cur.el);
+  if (cur && document.body.contains(cur.el)) window.wgEventMount(cur.el);
 });
 
 /* ---------- fenêtre du calendrier (25 cases) ---------- */
@@ -208,7 +215,162 @@ function celebrate() {
   m.q('#adp').onclick = () => { m.close(); location.hash = '#/profil/' + user.uid; };
 }
 
-window.wcAventMount = mount;       // à appeler avec l'élément qui doit recevoir le bandeau
 window.wcAventOpen = async () => { if (!cur) { const el = document.getElementById('wcnoel'); if (el) await mount(el); } if (cur) openSheet(); };   // pour ouvrir depuis ton « Noël dans X jours » existant
-window.__wcAvent = {AMT, dom, openable, daysToXmas, claimDay, opened};   // pour les tests
+window.__wcAvent = {mount, AMT, dom, openable, daysToXmas, claimDay, opened};   // pour les tests
+})();
+
+/* ══════════ 2. PASS DU MOIS (janvier → novembre) + choix de l'événement ══════════
+   - Un palier par jour validé (bouton « Valider ma journée »), 20 paliers par mois, remise à zéro le 1er.
+   - Le jour et le mois sont ceux de Paris (les règles Firestore vérifient la même chose).
+   - Données : passState/<uid>_<AAAA-MM> (champ « days ») + preuve wcClaims/<uid>_pass_<AAAA-MM>_<palier> (kind « pass »).
+   - Règles à publier : firestore-evenements.rules.txt. Sans elles, la carte du pass reste cachée.
+   - Ces textes portent leurs propres traductions (tableaux ci-dessous), ordre : fr, en, de, es, ru, uk. */
+(() => {
+'use strict';
+const TIERS = 20;
+const AMT = n => n === TIERS ? 100 : n % 5 === 0 ? 30 : 10;   // identique à passAmount() dans les règles
+const L = ['fr', 'en', 'de', 'es', 'ru', 'uk'];
+const pick = a => a[Math.max(0, L.indexOf((window.WG && WG.lang) || 'fr'))];
+
+/* un thème par mois : couleur, symbole, nom, accroche */
+const THEMES = {
+  1: ['#c58a10', '👑', ['Pass Nouveau Départ', 'Fresh Start Pass', 'Neustart-Pass', 'Pase Nuevo Comienzo', 'Пропуск «Новый старт»', 'Перепустка «Новий старт»'],
+      ['Nouvelle année, bonnes résolutions et galette des rois.', 'New year, good resolutions and king cake.', 'Neues Jahr, gute Vorsätze und Dreikönigskuchen.', 'Año nuevo, buenos propósitos y roscón de Reyes.', 'Новый год, новые цели и королевский пирог.', 'Новий рік, нові цілі та королівський пиріг.']],
+  2: ['#db2777', '❤️', ['Pass Cœur d’acier', 'Iron Heart Pass', 'Eisenherz-Pass', 'Pase Corazón de Hierro', 'Пропуск «Стальное сердце»', 'Перепустка «Сталеве серце»']],
+  3: ['#16a34a', '🌱', ['Pass Printemps', 'Spring Pass', 'Frühlings-Pass', 'Pase de Primavera', 'Весенний пропуск', 'Весняна перепустка']],
+  4: ['#7c3aed', '🥚', ['Pass de Pâques', 'Easter Pass', 'Oster-Pass', 'Pase de Pascua', 'Пасхальный пропуск', 'Великодня перепустка']],
+  5: ['#0d9488', '🌼', ['Pass Plein air', 'Outdoor Pass', 'Frischluft-Pass', 'Pase al Aire Libre', 'Пропуск «На воздухе»', 'Перепустка «Надворі»']],
+  6: ['#2563eb', '🎵', ['Pass En musique', 'Music Pass', 'Musik-Pass', 'Pase Musical', 'Музыкальный пропуск', 'Музична перепустка']],
+  7: ['#ea580c', '☀️', ['Pass Plein soleil', 'Sunshine Pass', 'Sonnen-Pass', 'Pase a Pleno Sol', 'Солнечный пропуск', 'Сонячна перепустка']],
+  8: ['#0284c7', '🌊', ['Pass Vacances', 'Holiday Pass', 'Ferien-Pass', 'Pase de Vacaciones', 'Отпускной пропуск', 'Відпускна перепустка']],
+  9: ['#b45309', '🎒', ['Pass de la Rentrée', 'Back-to-School Pass', 'Schulstart-Pass', 'Pase de Vuelta', 'Пропуск «Снова в строй»', 'Перепустка «Знову в стрій»']],
+  10: ['#c2410c', '🎃', ['Pass Halloween', 'Halloween Pass', 'Halloween-Pass', 'Pase de Halloween', 'Хэллоуинский пропуск', 'Гелловінська перепустка']],
+  11: ['#92400e', '🥸', ['Pass Movember', 'Movember Pass', 'Movember-Pass', 'Pase Movember', 'Пропуск Movember', 'Перепустка Movember']]
+};
+const TX = {
+  open: ['Voir le pass', 'View pass', 'Pass ansehen', 'Ver el pase', 'Открыть пропуск', 'Відкрити перепустку'],
+  tiers: ['Paliers', 'Tiers', 'Stufen', 'Niveles', 'Уровни', 'Рівні'],
+  left: ['Jours restants', 'Days left', 'Verbleibende Tage', 'Días restantes', 'Осталось дней', 'Залишилося днів'],
+  go: ['Valider ma journée', 'Check in today', 'Heute abhaken', 'Validar mi día', 'Отметить день', 'Відмітити день'],
+  done: ['Journée validée. Reviens demain !', 'Checked in. Come back tomorrow!', 'Abgehakt. Bis morgen!', 'Día validado. ¡Vuelve mañana!', 'День отмечен. Возвращайся завтра!', 'День відмічено. Повертайся завтра!'],
+  full: ['Pass terminé, bravo !', 'Pass complete, well done!', 'Pass abgeschlossen, super!', '¡Pase completado, bravo!', 'Пропуск пройден, браво!', 'Перепустку пройдено, браво!'],
+  how: ['Valide un jour pour gagner un palier. 20 paliers à atteindre avant la fin du mois.', 'Check in once a day to earn a tier. Reach all 20 before the month ends.', 'Einmal am Tag abhaken bringt eine Stufe. Schaffe alle 20 vor Monatsende.', 'Valida un día para ganar un nivel. Llega a los 20 antes de fin de mes.', 'Отмечай день и получай уровень. Пройди все 20 до конца месяца.', 'Відмічай день і отримуй рівень. Пройди всі 20 до кінця місяця.'],
+  close: ['Fermer', 'Close', 'Schließen', 'Cerrar', 'Закрыть', 'Закрити'],
+  fail: ['Validation impossible, réessaie.', 'Check-in failed, try again.', 'Abhaken fehlgeschlagen, versuch es erneut.', 'No se pudo validar, inténtalo de nuevo.', 'Не получилось, попробуй ещё раз.', 'Не вдалося, спробуй ще раз.']
+};
+const t = k => pick(TX[k]);
+
+/* date de Paris */
+function now() {
+  const s = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date());
+  const [y, m, d] = s.split('-').map(Number);
+  return {y, m, d, key: s.slice(0, 7), left: new Date(y, m, 0).getDate() - d + 1};
+}
+const sref = (uid, key) => db.collection('passState').doc(`${uid}_${key}`);
+async function load(key) {
+  const s = await sref(user.uid, key).get();
+  return s.exists && Array.isArray(s.data().days) ? s.data().days.map(Number) : [];
+}
+
+/* un palier = état + preuve + solde, dans une seule transaction */
+async function claimToday() {
+  const uid = user.uid, {key, d} = now();
+  const sr = sref(uid, key), wr = db.collection('wallet').doc(uid);
+  let out = null;
+  await db.runTransaction(async tx => {
+    out = null;
+    const [s, w] = await Promise.all([tx.get(sr), tx.get(wr)]);
+    const days = s.exists ? s.data().days.map(Number) : [];
+    if (days.includes(d) || days.length >= TIERS) return;
+    const n = days.length + 1, amount = AMT(n), at = Date.now(), id = `${uid}_pass_${key}_${n}`, wal = w.exists ? w.data() : null;
+    tx.set(db.collection('wcClaims').doc(id), {uid, kind: 'pass', ref: `${key}_${n}`, amount, at});
+    tx.set(sr, {uid, month: key, days: [...days, d], at});
+    if (wal) tx.update(wr, {earned: (wal.earned || 0) + amount, last: id, lastKind: 'claim'});
+    else tx.set(wr, {uid, earned: amount, spent: 0, last: id, lastKind: 'claim'});
+    out = {n, amount, bal: (wal ? (wal.earned || 0) - (wal.spent || 0) : 0) + amount};
+  });
+  if (out) window.wcApi.setBal(out.bal);
+  return out;
+}
+
+if (!document.getElementById('ps-style')) {
+  const st = document.createElement('style'); st.id = 'ps-style';
+  st.textContent = `
+.ps{padding:16px;border-color:color-mix(in srgb,var(--pc) 55%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,var(--pc) 16%,var(--card)),var(--card) 70%)}
+.ps-h{display:flex;align-items:center;gap:10px;font:800 18px var(--hf)}.ps-h i{font-style:normal;font-size:28px}
+.ps p{margin:6px 0 0;font-size:14px;color:var(--mute)}
+.ps-bar{height:10px;border-radius:99px;background:var(--soft);margin:12px 0 10px;overflow:hidden}.ps-bar i{display:block;height:100%;background:var(--pc)}
+.ps-f{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;font-weight:700}
+.ps-g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:14px 0}
+.ps-c{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:58px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font:800 14px var(--hf)}
+.ps-c small{font-size:11px;color:var(--mute)}
+.ps-c.big{border-color:var(--pc);border-width:2px}
+.ps-c.ok{background:color-mix(in srgb,var(--ok) 20%,var(--soft));color:var(--ok)}
+.ps-c.next{background:color-mix(in srgb,var(--pc) 22%,var(--card));outline:2px solid var(--pc)}`;
+  document.head.appendChild(st);
+}
+
+let cur = null, timer = 0;
+const state = () => {
+  const n = now(), [color, sym, name, hook] = THEMES[n.m], today = cur.key === n.key && cur.days.includes(n.d);
+  return {...n, color, sym, name: pick(name), hook: hook ? pick(hook) : '', today, full: cur.days.length >= TIERS};
+};
+const stats = s => { const c = window.WG && WG.lang !== 'fr' ? ':' : ' :'; return `${t('tiers')}${c} ${cur.days.length} / ${TIERS} · ${t('left')}${c} ${s.left}`; };
+const action = s => s.full ? `<span>${t('full')}</span>` : s.today ? `<span>${t('done')}</span>`
+  : `<button type="button" class="ps-go">${t('go')} · +${AMT(cur.days.length + 1)}${window.wcApi.coin(16)}</button>`;
+
+async function passMount(el) {
+  const key = now().key;
+  let days; try { days = await load(key); } catch (e) { console.info('Pass du mois indisponible', e && e.code); el.innerHTML = ''; return; }
+  if (!document.body.contains(el)) return;
+  cur = {el, key, days};
+  paint();
+  clearTimeout(timer); const x = new Date(); x.setHours(24, 0, 5, 0);
+  timer = setTimeout(() => { if (document.body.contains(el)) mount(el); }, x - Date.now());
+}
+function paint() {
+  const s = state();
+  cur.el.innerHTML = `<div class="card ps" data-notr style="--pc:${s.color}"><div class="ps-h"><i aria-hidden="true">${s.sym}</i>${s.name}</div>
+    ${s.hook ? `<p>${s.hook}</p>` : ''}<div class="ps-bar"><i style="width:${cur.days.length / TIERS * 100}%"></i></div>
+    <p>${stats(s)}</p><div class="ps-f" style="margin-top:12px">${action(s)}<button type="button" class="alt ps-open">${t('open')}</button></div></div>`;
+  cur.el.querySelector('.ps-open').onclick = sheet;
+  const b = cur.el.querySelector('.ps-go'); if (b) b.onclick = () => run(b);
+}
+async function run(btn, after) {
+  btn.disabled = true;
+  const A = window.wcApi, el = cur.el;
+  try {
+    const r = await claimToday();
+    if (r) A.wcToast(`+${r.amount} WeakCoins · ${state().name} ${r.n}/${TIERS}`);
+  } catch (e) { console.info('Pass : palier non crédité', e && e.code); A.wcToast(t('fail')); btn.disabled = false; return; }
+  if (document.body.contains(el)) await passMount(el);
+  if (after) after();
+}
+function sheet() {
+  const m = window.wcApi.wcSheet('<div data-notr id="psb"></div>');
+  const render = () => {
+    const s = state();
+    const cells = Array.from({length: TIERS}, (_, i) => {
+      const n = i + 1, ok = n <= cur.days.length, next = n === cur.days.length + 1 && !s.today;
+      return `<div class="ps-c ${n % 5 ? '' : 'big'} ${ok ? 'ok' : next ? 'next' : ''}"><small>${n}</small>${ok ? '✓' : '+' + AMT(n)}</div>`;
+    }).join('');
+    m.q('#psb').innerHTML = `<div style="--pc:${s.color}"><h2 style="margin-top:0">${s.sym} ${s.name}</h2><p class="mute" style="margin:0">${t('how')}</p>
+      <div class="ps-g">${cells}</div><p style="font-weight:700">${stats(s)}</p>
+      <p class="row">${action(s)}<button type="button" class="alt ps-x">${t('close')}</button></p></div>`;
+    m.q('.ps-x').onclick = m.close;
+    const b = m.q('.ps-go'); if (b) b.onclick = () => run(b, () => { if (document.body.contains(m.el)) render(); });
+  };
+  render();
+}
+
+/* ---------- choix de l'événement selon la période ---------- */
+function mount(el) {
+  if (!el || !user || !window.wcApi) return;
+  return now().m === 12 ? window.__wcAvent.mount(el) : passMount(el);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && cur && document.body.contains(cur.el) && cur.key !== now().key) mount(cur.el);
+});
+window.wgEventMount = mount;   // appelé par l'accueil (index.html)
+window.__wgPass = {AMT, now, claimToday, load, THEMES};   // pour les tests
 })();
