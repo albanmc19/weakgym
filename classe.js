@@ -14,9 +14,11 @@ const RANKS = () => db.collection('ranks');
 
 /* ---------- ukrainien ----------
    Les phrases de cette page contiennent des nombres et des noms : leur traduction est écrite ici, à côté du français.
-   L(français, ukrainien) ; pl(n, 1, 2-4, 5+) = accord du nom après un nombre en ukrainien. */
+   L(français, ukrainien) ; pl(n, 1, 2-4, 5+) = accord du nom après un nombre en ukrainien.
+   ATTENTION : dans evSvg(), « L » est aussi la marge gauche du graphique (un nombre) : là, utiliser TR(…) à la place de L(…). */
 const UK = () => !!window.WG && WG.lang === 'uk';
 const L = (fr, uk) => (UK() ? uk : fr);
+const TR = L;   // même fonction que L, sous un autre nom (pour les endroits où « L » est une variable locale)
 const pl = (n, one, few, many) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
 const PTS = () => L('pts', 'очк.');
 
@@ -328,7 +330,7 @@ function rkProfileChip(uid) {
       <span class="rk-bar"><i style="width:${pct}%"></i></span>
       <small class="rk-pcn">${nx ? L(`${nx.min - Math.round(r.rating)} pts avant ${nx.n}`, `Ще ${nx.min - Math.round(r.rating)} очк. до рангу «${nx.n}»`) : L('Rang maximum', 'Найвищий ранг')}</small></span>
     <span class="rk-pcg" aria-hidden="true">›</span>
-    ${self && r.show !== true ? '${L(`<em>Masqué pour les autres</em>`, `<em>Приховано від інших</em>`)}' : ''}</a>`;
+    ${self && r.show !== true ? L('<em>Masqué pour les autres</em>', '<em>Приховано від інших</em>') : ''}</a>`;
 }
 
 
@@ -476,6 +478,7 @@ function evPoints(st) {
   return pts;
 }
 
+/* ATTENTION : ici « L » = marge gauche du graphique (un nombre). Pour traduire un texte dans cette fonction, utiliser TR(…), jamais L(…). */
 function evSvg(pts, mode) {
   const W = 640, H = 260, L = 46, R = 16, T = 18, B = 30, iw = W - L - R, ih = H - T - B, pos = mode === 'pos';
   const t0 = dayMs(pts[0].d), span = Math.max(1, dayMs(pts[pts.length - 1].d) - t0);
@@ -500,7 +503,7 @@ function evSvg(pts, mode) {
   const line = pts.length > 1 ? 'M' + xs.map((x, i) => x.toFixed(1) + ' ' + ys[i].toFixed(1)).join('L') : '';
   const area = pts.length > 1 && !pos ? `<path d="${line}L${xs[xs.length - 1].toFixed(1)} ${T + ih}L${xs[0].toFixed(1)} ${T + ih}Z" fill="url(#rkgr)"/>` : '';
   const dots = pts.map((p, i) => i === pts.length - 1 ? `<circle class="rk-dl" cx="${xs[i].toFixed(1)}" cy="${ys[i].toFixed(1)}" r="6"/>` : pts.length <= 45 ? `<circle class="rk-dt" cx="${xs[i].toFixed(1)}" cy="${ys[i].toFixed(1)}" r="3"/>` : '').join('');
-  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${L('Graphique de ton évolution', 'Графік твоєї динаміки')}" focusable="false"><defs><linearGradient id="rkgr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--acc);stop-opacity:.28"/><stop offset="1" style="stop-color:var(--acc);stop-opacity:0"/></linearGradient></defs>
+  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${TR('Graphique de ton évolution', 'Графік твоєї динаміки')}" focusable="false"><defs><linearGradient id="rkgr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--acc);stop-opacity:.28"/><stop offset="1" style="stop-color:var(--acc);stop-opacity:0"/></linearGradient></defs>
     ${grid}${tiers}${xl}${area}${line ? `<path class="rk-ln" d="${line}"/>` : ''}<line class="rk-gd" id="rkgd" x1="0" x2="0" y1="${T}" y2="${T + ih}"/>${dots}
     <circle class="rk-dl" id="rkgc" r="6" style="opacity:0"/></svg>`;
   return {svg, xs, ys, W, H};
