@@ -12,6 +12,14 @@
 
 const RANKS = () => db.collection('ranks');
 
+/* ---------- ukrainien ----------
+   Les phrases de cette page contiennent des nombres et des noms : leur traduction est écrite ici, à côté du français.
+   L(français, ukrainien) ; pl(n, 1, 2-4, 5+) = accord du nom après un nombre en ukrainien. */
+const UK = () => !!window.WG && WG.lang === 'uk';
+const L = (fr, uk) => (UK() ? uk : fr);
+const pl = (n, one, few, many) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
+const PTS = () => L('pts', 'очк.');
+
 /* ---------- rangs ---------- */
 const TIERS = [
   {k: 'none',     n: 'Non classé',   min: 0},
@@ -23,6 +31,11 @@ const TIERS = [
   {k: 'immortel', n: 'Immortel',     min: 3000, a: '#ff6f91', b: '#7d1450', e: '#fff'},
   {k: 'unreal',   n: 'Unreal Power', min: 4500, a: '#ff2d95', b: '#ffb300', c: '#25d9ff', e: '#fff'}
 ];
+/* noms des rangs : traduits à l'affichage */
+['Без рангу', 'Бронза', 'Срібло', 'Золото', 'Платина', 'Діамант', 'Безсмертний', 'Unreal Power'].forEach((uk, i) => {
+  const fr = TIERS[i].n;
+  Object.defineProperty(TIERS[i], 'n', {enumerable: true, get: () => L(fr, uk)});
+});
 const PLACEMENT = 3;      // séances avec charges nécessaires avant d'être classé
 const MAXKG = 500;        // une charge au-dessus est ignorée (faute de frappe)
 const VOL_CAP = 1000;     // points maximum apportés par le volume total
@@ -66,7 +79,7 @@ function badgeSvg(t, cls = '') {
     <path d="${SHIELD}" fill="url(#${id})"/><path d="${SHINE}" fill="#fff" opacity=".22"/><path d="${SHIELD}" fill="none" stroke="rgba(0,0,0,.3)" stroke-width=".9"/>
     <g fill="${T.e}" stroke="${T.e}" stroke-linecap="round" stroke-linejoin="round">${EMB[t]}</g></svg>`;
 }
-const badgeHtml = (t, extra = '') => t > 0 ? `<span class="vb rkb ${t === 7 ? 'rk-unreal' : ''} ${extra}" role="img" aria-label="Rang ${TIERS[t].n}" title="Rang ${TIERS[t].n}">${badgeSvg(t)}</span>` : '';
+const badgeHtml = (t, extra = '') => t > 0 ? `<span class="vb rkb ${t === 7 ? 'rk-unreal' : ''} ${extra}" role="img" aria-label="${L('Rang', 'Ранг')} ${TIERS[t].n}" title="${L('Rang', 'Ранг')} ${TIERS[t].n}">${badgeSvg(t)}</span>` : '';
 
 /* ---------- coefficients par exercice ----------
    Plus un exercice permet de charger lourd facilement (presse…), moins chaque kilo rapporte.
@@ -257,13 +270,13 @@ function rate(logs, byId) {
    ou clique sur « Recalculer », les rangs des membres absents sont remis à jour à partir de TOUTES leurs séances. */
 async function recomputeAll() {
   if (!isAdmin) return 0;
-  let step = 'lecture des séances (collections logs, sessions, mysessions)';
+  let step = L('lecture des séances (collections logs, sessions, mysessions)', 'читання тренувань (колекції logs, sessions, mysessions)');
   try {
   const [ls, ss, ps, users, old] = await Promise.all([db.collection('logs').get(), db.collection('sessions').get(), db.collection('mysessions').get(), allUsers(true), RANKS().get()]);
   const byId = {}; ss.docs.forEach(d => { byId[d.id] = d.data(); }); ps.docs.forEach(d => { byId[d.id] = d.data(); });
   const by = {}; ls.docs.forEach(d => { const l = d.data(); if (l && l.uid) (by[l.uid] || (by[l.uid] = [])).push(l); });
   const prev = {}; old.docs.forEach(d => { prev[d.id] = d.data(); });
-  let n = 0, bt = db.batch(), k = 0; step = 'écriture des rangs (collection ranks)';
+  let n = 0, bt = db.batch(), k = 0; step = L('écriture des rangs (collection ranks)', 'запису рангів (колекція ranks)');
   for (const uid of Object.keys(users)) {
     if (users[uid].blocked) continue;
     const r = rate(by[uid] || [], byId), p = prev[uid];
@@ -308,14 +321,14 @@ function rkProfileChip(uid) {
   if (!r || !(r.tier > 0) || r.tier >= TIERS.length || (r.show !== true && !self)) return '';
   const T = TIERS[r.tier], nx = TIERS[r.tier + 1], wl = worldList(), pos = wl.findIndex(x => x.uid === uid) + 1;
   const pct = nx ? Math.max(0, Math.min(100, (r.rating - T.min) / (nx.min - T.min) * 100)) : 100;
-  return `<a class="rk-pc t${r.tier}" href="#/classe" aria-label="Rang ${T.n}, voir le classement">
+  return `<a class="rk-pc t${r.tier}" href="#/classe" aria-label="${L(`Rang ${T.n}, voir le classement`, `Ранг ${T.n}, переглянути рейтинг`)}">
     <span class="rk-pcb ${r.tier === 7 ? 'rk-unreal' : ''}">${badgeSvg(r.tier)}</span>
-    <span class="rk-pci"><small>Rang</small><b>${T.n}</b>
-      <span class="rk-pcs"><b>${Math.round(r.rating)}</b> pts${pos ? ` · <b>#${pos}</b> mondial` : ''}</span>
+    <span class="rk-pci"><small>${L('Rang', 'Ранг')}</small><b>${T.n}</b>
+      <span class="rk-pcs"><b>${Math.round(r.rating)}</b> ${PTS()}${pos ? ` · <b>#${pos}</b> ${L('mondial', 'у світі')}` : ''}</span>
       <span class="rk-bar"><i style="width:${pct}%"></i></span>
-      <small class="rk-pcn">${nx ? `${nx.min - Math.round(r.rating)} pts avant ${nx.n}` : 'Rang maximum'}</small></span>
+      <small class="rk-pcn">${nx ? L(`${nx.min - Math.round(r.rating)} pts avant ${nx.n}`, `Ще ${nx.min - Math.round(r.rating)} очк. до рангу «${nx.n}»`) : L('Rang maximum', 'Найвищий ранг')}</small></span>
     <span class="rk-pcg" aria-hidden="true">›</span>
-    ${self && r.show !== true ? '<em>Masqué pour les autres</em>' : ''}</a>`;
+    ${self && r.show !== true ? '${L(`<em>Masqué pour les autres</em>`, `<em>Приховано від інших</em>`)}' : ''}</a>`;
 }
 
 
@@ -487,7 +500,7 @@ function evSvg(pts, mode) {
   const line = pts.length > 1 ? 'M' + xs.map((x, i) => x.toFixed(1) + ' ' + ys[i].toFixed(1)).join('L') : '';
   const area = pts.length > 1 && !pos ? `<path d="${line}L${xs[xs.length - 1].toFixed(1)} ${T + ih}L${xs[0].toFixed(1)} ${T + ih}Z" fill="url(#rkgr)"/>` : '';
   const dots = pts.map((p, i) => i === pts.length - 1 ? `<circle class="rk-dl" cx="${xs[i].toFixed(1)}" cy="${ys[i].toFixed(1)}" r="6"/>` : pts.length <= 45 ? `<circle class="rk-dt" cx="${xs[i].toFixed(1)}" cy="${ys[i].toFixed(1)}" r="3"/>` : '').join('');
-  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Graphique de ton évolution" focusable="false"><defs><linearGradient id="rkgr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--acc);stop-opacity:.28"/><stop offset="1" style="stop-color:var(--acc);stop-opacity:0"/></linearGradient></defs>
+  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${L('Graphique de ton évolution', 'Графік твоєї динаміки')}" focusable="false"><defs><linearGradient id="rkgr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--acc);stop-opacity:.28"/><stop offset="1" style="stop-color:var(--acc);stop-opacity:0"/></linearGradient></defs>
     ${grid}${tiers}${xl}${area}${line ? `<path class="rk-ln" d="${line}"/>` : ''}<line class="rk-gd" id="rkgd" x1="0" x2="0" y1="${T}" y2="${T + ih}"/>${dots}
     <circle class="rk-dl" id="rkgc" r="6" style="opacity:0"/></svg>`;
   return {svg, xs, ys, W, H};
@@ -496,25 +509,25 @@ function evSvg(pts, mode) {
 function renderEvolution(box, st) {
   if (!box || !user) return;
   const pos = st.mode === 'pos', pts = evPoints(st), res = st.res;
-  const rl = {30: '30 jours', 90: '90 jours', 0: 'tout l’historique'}[st.range];
-  const head = `<h2>Mon évolution</h2>
-    <div class="rk-evs"><div class="seg" id="rkevm"><a href="#" data-m="pts" class="${pos ? '' : 'on'}">Points</a><a href="#" data-m="pos" class="${pos ? 'on' : ''}">Classement</a></div>
-      <div class="seg" id="rkevr">${[[30, '30 j'], [90, '90 j'], [0, 'Tout']].map(([r, t]) => `<a href="#" data-r="${r}" class="${st.range === r ? 'on' : ''}">${t}</a>`).join('')}</div></div>`;
+  const rl = {30: L('30 jours', '30 днів'), 90: L('90 jours', '90 днів'), 0: L('tout l’historique', 'всю історію')}[st.range];
+  const head = `<h2>${L('Mon évolution', 'Моя динаміка')}</h2>
+    <div class="rk-evs"><div class="seg" id="rkevm"><a href="#" data-m="pts" class="${pos ? '' : 'on'}">${L('Points', 'Очки')}</a><a href="#" data-m="pos" class="${pos ? 'on' : ''}">${L('Classement', 'Місце')}</a></div>
+      <div class="seg" id="rkevr">${[[30, L('30 j', '30 дн.')], [90, L('90 j', '90 дн.')], [0, L('Tout', 'Усе')]].map(([r, t]) => `<a href="#" data-r="${r}" class="${st.range === r ? 'on' : ''}">${t}</a>`).join('')}</div></div>`;
   let body;
   if (!res || (res.tier === 0 && !pts.length)) {
-    body = '<p class="mute rk-eve">Ton graphique apparaîtra dès que tu seras classé. Note tes charges dans tes séances !</p>';
+    body = `<p class="mute rk-eve">${L(`Ton graphique apparaîtra dès que tu seras classé. Note tes charges dans tes séances !`, `Графік з’явиться, щойно ти отримаєш ранг. Записуй ваги в тренуваннях!`)}</p>`;
   } else if (pts.length < 2) {
-    body = pos ? '<p class="mute rk-eve">Ta position mondiale est relevée une fois par jour, à l’ouverture de l’appli. Reviens dans quelques jours pour voir ta courbe monter ou descendre.</p>'
-      : '<p class="mute rk-eve">Il faut au moins deux jours d’entraînement avec des charges pour tracer ta courbe.</p>';
+    body = pos ? `<p class="mute rk-eve">${L(`Ta position mondiale est relevée une fois par jour, à l’ouverture de l’appli. Reviens dans quelques jours pour voir ta courbe monter ou descendre.`, `Твоє місце у світі фіксується раз на день, коли відкриваєш застосунок. Повернись за кілька днів, щоб побачити, як змінюється графік.`)}</p>`
+      : `<p class="mute rk-eve">${L(`Il faut au moins deux jours d’entraînement avec des charges pour tracer ta courbe.`, `Щоб побудувати графік, потрібно щонайменше два дні тренувань з вагами.`)}</p>`;
   } else {
     const first = pts[0], last = pts[pts.length - 1], delta = pos ? first.v - last.v : last.v - first.v;
     const best = pos ? Math.min(...pts.map(p => p.v)) : 0, cls = delta > 0 ? 'up' : delta < 0 ? 'down' : '';
-    const dtxt = pos ? (delta > 0 ? `▲ ${delta} place${delta > 1 ? 's' : ''}` : delta < 0 ? `▼ ${-delta} place${-delta > 1 ? 's' : ''}` : 'Stable')
-      : (delta > 0 ? `+${delta} pts` : delta < 0 ? `${delta} pts` : 'Stable');
-    const sub = pos ? `sur ${rl} · meilleure place : #${best}` : `sur ${rl}`;
+    const dtxt = pos ? (delta > 0 ? `▲ ${delta} ${L(`place${delta > 1 ? 's' : ''}`, pl(delta, 'місце', 'місця', 'місць'))}` : delta < 0 ? `▼ ${-delta} ${L(`place${-delta > 1 ? 's' : ''}`, pl(-delta, 'місце', 'місця', 'місць'))}` : L('Stable', 'Без змін'))
+      : (delta > 0 ? `+${delta} ${PTS()}` : delta < 0 ? `${delta} ${PTS()}` : L('Stable', 'Без змін'));
+    const sub = pos ? L(`sur ${rl} · meilleure place : #${best}`, `за ${rl} · найкраще місце: #${best}`) : L(`sur ${rl}`, `за ${rl}`);
     const e = evSvg(pts, st.mode);
     st.geo = e;
-    body = `<div class="rk-evh"><div class="rk-evn">${pos ? '#' + last.v + `<small>sur ${last.n || '…'}</small>` : last.v + '<small>pts</small>'}</div><div class="rk-evd ${cls}">${dtxt}<small>${sub}</small></div></div>
+    body = `<div class="rk-evh"><div class="rk-evn">${pos ? '#' + last.v + `<small>${L('sur', 'з')} ${last.n || '…'}</small>` : last.v + `<small>${PTS()}</small>`}</div><div class="rk-evd ${cls}">${dtxt}<small>${sub}</small></div></div>
       <div class="rk-evc" id="rkevc">${e.svg}<div class="rk-tip" id="rkevt"></div></div>`;
   }
   box.innerHTML = `<div class="card rk-ev">${head}${body}</div>`;
@@ -525,7 +538,7 @@ function renderEvolution(box, st) {
   const show = i => {
     const p = pts[i], x = xs[i], y = ys[i];
     gd.setAttribute('x1', x); gd.setAttribute('x2', x); gd.style.opacity = .5; gc.setAttribute('cx', x); gc.setAttribute('cy', y); gc.style.opacity = 1;
-    tip.innerHTML = (pos ? `#${p.v}${p.n ? ' sur ' + p.n : ''}` : `${p.v} pts`) + `<small>${esc(fmtD(p.d, {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'}))}${p.tier ? ' · ' + esc(TIERS[p.tier].n) : ''}</small>`;
+    tip.innerHTML = (pos ? `#${p.v}${p.n ? L(' sur ', ' з ') + p.n : ''}` : `${p.v} ${PTS()}`) + `<small>${esc(fmtD(p.d, {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'}))}${p.tier ? ' · ' + esc(TIERS[p.tier].n) : ''}</small>`;
     tip.style.left = Math.min(86, Math.max(14, x / W * 100)) + '%'; tip.style.top = y / H * 100 + '%'; tip.style.opacity = 1;
   };
   const hide = () => { gd.style.opacity = 0; gc.style.opacity = 0; tip.style.opacity = 0; };
@@ -539,23 +552,23 @@ function rkStop() { if (rkStopFn) { try { rkStopFn(); } catch (e) {} rkStopFn = 
 
 async function classePage() {
   rkStop();
-  app.innerHTML = `<div class="soc-top"><h1>${icon('trophy')}Classé</h1></div><div id="rkme"><div class="card rk-hero"><p class="mute" style="margin:0">Calcul de ton rang…</p></div></div>
+  app.innerHTML = `<div class="soc-top"><h1>${icon('trophy')}${L('Classé', 'Рейтинг')}</h1></div><div id="rkme"><div class="card rk-hero"><p class="mute" style="margin:0">${L('Calcul de ton rang…', 'Рахуємо твій ранг…')}</p></div></div>
     <div id="rkev"></div>
-    <div class="seg" id="rkt"><a href="#" data-t="all">Mondial</a><a href="#" data-t="abo">Amis</a></div><input id="rkq" type="search" placeholder="Rechercher un membre…" aria-label="Rechercher un membre" autocomplete="off"><div id="rkl"><p class="mute">Chargement…</p></div>
-    ${isAdmin ? '<div class="card rk-adm"><b>Administration</b><p class="mute" style="margin:4px 0 10px">Remet à jour le rang de tous les membres à partir de toutes leurs séances, même ceux qui ne sont pas connectés.</p><button id="rkall" class="alt" style="width:100%">Recalculer tous les membres</button><p id="rkallr" class="mute" style="margin:8px 0 0" hidden></p></div>' : ''}
-    <details class="card rk-how"><summary>Comment fonctionne le classement ?</summary>
-      <p>Ton <b>rating</b> se calcule avec <b>toutes</b> les charges que tu as notées dans tes séances, anciennes comprises (exercices en kg) et le temps passé à marcher sur tapis. Il se met à jour tout seul à chaque ouverture du classement.</p>
-      <p><b>Force</b> : pour chacun de tes 18 meilleurs exercices, on prend ta meilleure charge (augmentée selon le nombre de reps), à laquelle s’ajoute un <b>bonus de séries</b> : plus tu enchaînes de séries sérieuses sur le même exercice dans une séance (jusqu’à ${SET_CAP}), plus le bonus grimpe (jusqu’à +${Math.round(SET_BONUS * 100)} %). Avec 3 séries à ta charge max, tu obtiens déjà 90 % du bonus. Le tout est multiplié par un coefficient. Un exercice où l’on charge facilement (presse, par exemple) rapporte moins de points par kilo qu’un exercice difficile (développé militaire, curl, élévations…). Les exercices aux haltères sont un peu plus valorisés, car la charge est par main.</p>
-      <p><b>Variété</b> : chaque exercice différent travaillé avec des charges rapporte ${VAR_PT} points (plafonné à ${VAR_CAP}).</p>
-      <p><b>Variantes</b> : chaque version d’un exercice compte à part. Aux <b>haltères</b> (« alter »), la charge est par main : sur les exercices de base (développés, rowing, squat, curl…), <b>40 kg aux haltères rapportent autant que 80 kg à la barre</b>. À la <b>machine</b>, à la <b>poulie</b> ou à la <b>Smith</b>, la charge est plus facile à monter : elle rapporte un peu moins qu’à la barre (×0,75).</p>
-      <p><b>Volume</b> : tout ce que tu soulèves au fil des séances ajoute des points (plafonné), pour récompenser la régularité.</p>
-      <p><b>Marche sur tapis</b> : les minutes notées sur un exercice « tapis » ou « marche » rapportent <b>1 point toutes les 3 minutes</b> (séances de base comme séances perso, plafonné à ${WALK_CAP} points).</p>
-      <p>Il faut au moins ${PLACEMENT} séances avec des charges ou de la marche sur tapis pour être classé. Les autres exercices en minutes et le cardio ne comptent pas. Seules tes charges comptent, pas ton poids de corps.</p>
-      <div class="rk-lad rk-lad-t">${TIERS.map((T, i) => `<div class="${i ? '' : 'none'}"><span class="rk-bg">${badgeSvg(i)}</span><b>${T.n}</b><small>${i ? T.min + ' pts' : '< ' + TIERS[1].min + ' pts'}</small></div>`).join('')}</div>
+    <div class="seg" id="rkt"><a href="#" data-t="all">${L('Mondial', 'Світ')}</a><a href="#" data-t="abo">${L('Amis', 'Друзі')}</a></div><input id="rkq" type="search" placeholder="${L('Rechercher un membre…', 'Пошук учасника…')}" aria-label="${L('Rechercher un membre', 'Пошук учасника')}" autocomplete="off"><div id="rkl"><p class="mute">${L('Chargement…', 'Завантаження…')}</p></div>
+    ${isAdmin ? '<div class="card rk-adm"><b>' + L('Administration', 'Адміністрування') + '</b><p class="mute" style="margin:4px 0 10px">' + L('Remet à jour le rang de tous les membres à partir de toutes leurs séances, même ceux qui ne sont pas connectés.', 'Оновлює ранги всіх учасників за всіма їхніми тренуваннями, навіть тих, хто зараз не в мережі.') + '</p><button id="rkall" class="alt" style="width:100%">' + L('Recalculer tous les membres', 'Перерахувати всіх учасників') + '</button><p id="rkallr" class="mute" style="margin:8px 0 0" hidden></p></div>' : ''}
+    <details class="card rk-how"><summary>${L('Comment fonctionne le classement ?', 'Як працює рейтинг?')}</summary>
+      <p>${L(`Ton <b>rating</b> se calcule avec <b>toutes</b> les charges que tu as notées dans tes séances, anciennes comprises (exercices en kg) et le temps passé à marcher sur tapis. Il se met à jour tout seul à chaque ouverture du classement.`, `Твій <b>рейтинг</b> рахується за <b>всіма</b> вагами, записаними у твоїх тренуваннях, включно зі старими (вправи в кг), і за часом ходьби на доріжці. Він оновлюється сам щоразу, коли відкриваєш рейтинг.`)}</p>
+      <p>${L(`<b>Force</b> : pour chacun de tes 18 meilleurs exercices, on prend ta meilleure charge (augmentée selon le nombre de reps), à laquelle s’ajoute un <b>bonus de séries</b> : plus tu enchaînes de séries sérieuses sur le même exercice dans une séance (jusqu’à ${SET_CAP}), plus le bonus grimpe (jusqu’à +${Math.round(SET_BONUS * 100)} %). Avec 3 séries à ta charge max, tu obtiens déjà 90 % du bonus. Le tout est multiplié par un coefficient. Un exercice où l’on charge facilement (presse, par exemple) rapporte moins de points par kilo qu’un exercice difficile (développé militaire, curl, élévations…). Les exercices aux haltères sont un peu plus valorisés, car la charge est par main.`, `<b>Сила</b>: для кожної з твоїх 18 найкращих вправ береться найкраща вага (з надбавкою за кількість повторів), а до неї додається <b>бонус за підходи</b>: що більше серйозних підходів тієї самої вправи за тренування (до ${SET_CAP}), то більший бонус (до +${Math.round(SET_BONUS * 100)} %). З 3 підходами з максимальною вагою ти вже отримуєш 90 % бонусу. Усе це множиться на коефіцієнт. Вправа, де легко брати велику вагу (наприклад, жим ногами), дає менше очок за кілограм, ніж складна (жим над головою, згинання на біцепс, підйоми…). Вправи з гантелями цінуються трохи вище, бо вага вказується на одну руку.`)}</p>
+      <p>${L(`<b>Variété</b> : chaque exercice différent travaillé avec des charges rapporte ${VAR_PT} points (plafonné à ${VAR_CAP}).`, `<b>Різноманітність</b>: кожна окрема вправа з вагами дає очок: ${VAR_PT} (максимум ${VAR_CAP}).`)}</p>
+      <p>${L(`<b>Variantes</b> : chaque version d’un exercice compte à part. Aux <b>haltères</b> (« alter »), la charge est par main : sur les exercices de base (développés, rowing, squat, curl…), <b>40 kg aux haltères rapportent autant que 80 kg à la barre</b>. À la <b>machine</b>, à la <b>poulie</b> ou à la <b>Smith</b>, la charge est plus facile à monter : elle rapporte un peu moins qu’à la barre (×0,75).`, `<b>Варіанти</b>: кожна версія вправи рахується окремо. З <b>гантелями</b> вага вказується на одну руку: у базових вправах (жими, тяги, присідання, згинання…) <b>40 кг гантелями дають стільки ж, як 80 кг зі штангою</b>. У <b>тренажері</b>, на <b>блоці</b> чи в <b>Сміті</b> вагу підняти легше, тому вона дає трохи менше, ніж зі штангою (×0,75).`)}</p>
+      <p>${L(`<b>Volume</b> : tout ce que tu soulèves au fil des séances ajoute des points (plafonné), pour récompenser la régularité.`, `<b>Обсяг</b>: усе, що ти піднімаєш за всі тренування, додає очки (є максимум), щоб винагородити регулярність.`)}</p>
+      <p>${L(`<b>Marche sur tapis</b> : les minutes notées sur un exercice « tapis » ou « marche » rapportent <b>1 point toutes les 3 minutes</b> (séances de base comme séances perso, plafonné à ${WALK_CAP} points).`, `<b>Ходьба на доріжці</b>: хвилини, записані у вправі з доріжкою або ходьбою, дають <b>1 очко за кожні 3 хвилини</b> (у звичайних і власних тренуваннях, максимум очок: ${WALK_CAP}).`)}</p>
+      <p>${L(`Il faut au moins ${PLACEMENT} séances avec des charges ou de la marche sur tapis pour être classé. Les autres exercices en minutes et le cardio ne comptent pas. Seules tes charges comptent, pas ton poids de corps.`, `Щоб отримати ранг, потрібно тренувань з вагами або ходьбою на доріжці щонайменше: ${PLACEMENT}. Інші вправи на хвилини та кардіо не враховуються. Рахуються лише твої ваги, а не вага тіла.`)}</p>
+      <div class="rk-lad rk-lad-t">${TIERS.map((T, i) => `<div class="${i ? '' : 'none'}"><span class="rk-bg">${badgeSvg(i)}</span><b>${T.n}</b><small>${i ? T.min + ' ' + PTS() : '< ' + TIERS[1].min + ' ' + PTS()}</small></div>`).join('')}</div>
     </details>
     <div class="wg-ad" data-slot="classe"></div>`;
   let res = null, rulesErr = false;
-  try { res = await computeRating(user.uid); } catch (e) { $('#rkme').innerHTML = `<div class="card">Erreur : ${esc(e.message)}</div>`; return; }
+  try { res = await computeRating(user.uid); } catch (e) { $('#rkme').innerHTML = `<div class="card">${L('Erreur :', 'Помилка:')} ${esc(e.message)}</div>`; return; }
   try { await rkLoad(true); await saveMine(res); try { localStorage.setItem('wg_rk_at_' + user.uid, String(Date.now())); } catch (e) {} }
   catch (e) { rulesErr = e && e.code === 'permission-denied'; RK.map[user.uid] = {...(RK.map[user.uid] || {}), uid: user.uid, rating: res.rating, tier: res.tier, sessions: res.sessions}; }
   let [users, fol] = await Promise.all([allUsers(true), db.collection('follows').where('from', '==', user.uid).get().catch(() => ({docs: []}))]);
@@ -570,26 +583,26 @@ async function classePage() {
     const t = res.tier, T = TIERS[t], nx = TIERS[t + 1], pos = all.findIndex(r => r.uid === user.uid) + 1;
     const lo = t ? T.min : 0, hi = nx ? nx.min : lo, pct = nx ? Math.max(0, Math.min(100, (res.rating - lo) / (hi - lo) * 100)) : 100;
     const need = Math.max(0, PLACEMENT - res.sessions);
-    const sub = t === 0 ? (need ? `Encore <b>${need}</b> séance${need > 1 ? 's' : ''} avec des charges ou de la marche sur tapis pour être classé.` : `Encore <b>${Math.max(0, TIERS[1].min - res.rating)}</b> pts pour atteindre ${TIERS[1].n}.`)
-      : nx ? `Encore <b>${hi - res.rating}</b> pts pour atteindre <b>${nx.n}</b>.` : 'Rang maximum atteint. Respect.';
+    const sub = t === 0 ? (need ? L(`Encore <b>${need}</b> séance${need > 1 ? 's' : ''} avec des charges ou de la marche sur tapis pour être classé.`, `Щоб отримати ранг, залишилося <b>${need}</b> ${pl(need, 'тренування', 'тренування', 'тренувань')} з вагами або ходьбою на доріжці.`) : L(`Encore <b>${Math.max(0, TIERS[1].min - res.rating)}</b> pts pour atteindre ${TIERS[1].n}.`, `Ще <b>${Math.max(0, TIERS[1].min - res.rating)}</b> очк. до рангу «${TIERS[1].n}».`))
+      : nx ? L(`Encore <b>${hi - res.rating}</b> pts pour atteindre <b>${nx.n}</b>.`, `Ще <b>${hi - res.rating}</b> очк. до рангу «<b>${nx.n}</b>».`) : L('Rang maximum atteint. Respect.', 'Найвищий ранг досягнуто. Повага!');
     const show = (RK.map[user.uid] || {}).show === true;
-    $('#rkme').innerHTML = `${rulesErr ? '<div class="card rk-warn">Le classement n’est pas encore activé côté serveur : ajoute les règles Firestore de la collection <b>ranks</b> (voir le fichier fourni), puis rouvre cette page.</div>' : ''}
+    $('#rkme').innerHTML = `${rulesErr ? '<div class="card rk-warn">' + L('Le classement n’est pas encore activé côté serveur : ajoute les règles Firestore de la collection <b>ranks</b> (voir le fichier fourni), puis rouvre cette page.', 'Рейтинг ще не ввімкнено на сервері: додай правила Firestore для колекції <b>ranks</b> (див. наданий файл), а потім відкрий сторінку знову.') + '</div>' : ''}
       <div class="card rk-hero ${t ? 't' + t : 'none'}"><div class="rk-big ${t === 7 ? 'rk-unreal' : ''}">${badgeSvg(t)}</div>
-        <div class="rk-info"><span class="kicker">Mon rang</span><h2>${T.n}</h2>
-          <p class="rk-pts"><b>${res.rating}</b> pts${t && pos ? ` · <span>#${pos} sur ${all.length}</span>` : ''}</p>
+        <div class="rk-info"><span class="kicker">${L('Mon rang', 'Мій ранг')}</span><h2>${T.n}</h2>
+          <p class="rk-pts"><b>${res.rating}</b> ${PTS()}${t && pos ? ` · <span>#${pos} ${L('sur', 'з')} ${all.length}</span>` : ''}</p>
           <div class="rk-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><i style="width:${pct}%"></i></div>
-          <p class="mute rk-sub">${sub}</p>${res.since ? `<p class="mute rk-sub" style="margin-top:4px">Calculé sur ${res.sessions} séance${res.sessions > 1 ? 's' : ''} depuis le ${esc(new Date(res.since + 'T12:00').toLocaleDateString(WG.loc, {day: 'numeric', month: 'long', year: 'numeric'}))}.</p>` : ''}</div>
-        <label class="chk rk-show" ${t ? '' : 'style="opacity:.55"'}><input id="rksh" type="checkbox" ${show ? 'checked' : ''} ${t ? '' : 'disabled'}> ${t ? 'Afficher mon badge sur mon profil' : 'Badge disponible à partir de Bronze'}</label>
+          <p class="mute rk-sub">${sub}</p>${res.since ? `<p class="mute rk-sub" style="margin-top:4px">${L(`Calculé sur ${res.sessions} séance${res.sessions > 1 ? 's' : ''} depuis le`, `Враховано ${res.sessions} ${pl(res.sessions, 'тренування', 'тренування', 'тренувань')}, починаючи з`)} ${esc(new Date(res.since + 'T12:00').toLocaleDateString(WG.loc, {day: 'numeric', month: 'long', year: 'numeric'}))}${UK() ? '' : '.'}</p>` : ''}</div>
+        <label class="chk rk-show" ${t ? '' : 'style="opacity:.55"'}><input id="rksh" type="checkbox" ${show ? 'checked' : ''} ${t ? '' : 'disabled'}> ${t ? L('Afficher mon badge sur mon profil', 'Показувати мій значок у профілі') : L('Badge disponible à partir de Bronze', 'Значок доступний з рангу «Бронза»')}</label>
       </div>
-      <div class="rk-lad">${TIERS.slice(1).map((x, i) => `<div class="${i + 1 === t ? 'cur' : i + 1 < t ? 'got' : ''}"><span class="rk-bg">${badgeSvg(i + 1)}</span><b>${x.n}</b><small>${x.min} pts</small></div>`).join('')}</div>
-      <details class="card rk-det"><summary>Détail de mon score</summary>
-        <div class="stats s3"><div class="stat"><b>${res.strength}</b><span>Force</span></div><div class="stat"><b>${res.volume}</b><span>Volume</span></div><div class="stat"><b>${res.sessions}</b><span>Séances avec charges</span></div></div>
-        ${res.top.length || res.walk ? `<div class="rk-top">${res.variety ? `<div><span><b>Variété</b><small>${res.exos} exercice${res.exos > 1 ? 's' : ''} différent${res.exos > 1 ? 's' : ''} · ${VAR_PT} pts chacun (max ${VAR_CAP})</small></span><b>${res.variety}</b></div>` : ''}${res.walk ? `<div><span><b>Marche sur tapis</b><small>${res.walkMin} min · 1 pt toutes les 3 min (max ${WALK_CAP})</small></span><b>${res.walk}</b></div>` : ''}${res.top.map(f => `<div><span><b>${esc(f.name)}</b><small>${fmtNum(f.kg)} kg × ${f.reps}${f.sets > 1 ? ' · ' + f.sets + ' séries' : ''} · coef ×${fmtNum(f.coef)}</small></span><b>${Math.round(f.pts)}</b></div>`).join('')}</div>` : '<p class="mute">Note des charges dans tes séances : tes meilleurs exercices apparaîtront ici.</p>'}
+      <div class="rk-lad">${TIERS.slice(1).map((x, i) => `<div class="${i + 1 === t ? 'cur' : i + 1 < t ? 'got' : ''}"><span class="rk-bg">${badgeSvg(i + 1)}</span><b>${x.n}</b><small>${x.min} ${PTS()}</small></div>`).join('')}</div>
+      <details class="card rk-det"><summary>${L('Détail de mon score', 'З чого складається мій рахунок')}</summary>
+        <div class="stats s3"><div class="stat"><b>${res.strength}</b><span>${L('Force', 'Сила')}</span></div><div class="stat"><b>${res.volume}</b><span>${L('Volume', 'Обсяг')}</span></div><div class="stat"><b>${res.sessions}</b><span>${L('Séances avec charges', 'Тренування з вагами')}</span></div></div>
+        ${res.top.length || res.walk ? `<div class="rk-top">${res.variety ? `<div><span><b>${L('Variété', 'Різноманітність')}</b><small>${L(`${res.exos} exercice${res.exos > 1 ? 's' : ''} différent${res.exos > 1 ? 's' : ''} · ${VAR_PT} pts chacun (max ${VAR_CAP})`, `${res.exos} ${pl(res.exos, 'різна вправа', 'різні вправи', 'різних вправ')} · по ${VAR_PT} очк. (макс. ${VAR_CAP})`)}</small></span><b>${res.variety}</b></div>` : ''}${res.walk ? `<div><span><b>${L('Marche sur tapis', 'Ходьба на доріжці')}</b><small>${L(`${res.walkMin} min · 1 pt toutes les 3 min (max ${WALK_CAP})`, `${res.walkMin} хв · 1 очко за 3 хв (макс. ${WALK_CAP})`)}</small></span><b>${res.walk}</b></div>` : ''}${res.top.map(f => `<div><span><b>${esc(f.name)}</b><small>${fmtNum(f.kg)} ${L('kg', 'кг')} × ${f.reps}${f.sets > 1 ? ' · ' + f.sets + ' ' + L('séries', pl(f.sets, 'підхід', 'підходи', 'підходів')) : ''} · ${L('coef', 'коеф.')} ×${fmtNum(f.coef)}</small></span><b>${Math.round(f.pts)}</b></div>`).join('')}</div>` : `<p class="mute">${L('Note des charges dans tes séances : tes meilleurs exercices apparaîtront ici.', 'Записуй ваги в тренуваннях: тут з’являться твої найкращі вправи.')}</p>`}
       </details>`;
     const c = $('#rksh');
     if (c) c.onchange = async () => {
       c.disabled = true;
-      try { await saveMine(res, {show: c.checked}); } catch (e) { c.checked = !c.checked; alert('Erreur : ' + e.message); }
+      try { await saveMine(res, {show: c.checked}); } catch (e) { c.checked = !c.checked; alert(L('Erreur : ', 'Помилка: ') + e.message); }
       c.disabled = false;
     };
   };
@@ -598,27 +611,27 @@ async function classePage() {
   const row = (r, i) => {
     RK.mute = true; const b = window.wgBadges ? wgBadges(r.u) : ''; RK.mute = false;
     const me = r.uid === user.uid;
-    return `<a class="card item rk-row t${r.tier} ${me ? 'me' : ''}" href="${link(r)}"><span class="rk-n">${i + 1}</span><span class="mem"><span class="rk-ring">${av(r.u)}</span><span><b>${esc(r.u.name || 'Sans nom')}${b}${me ? ' (moi)' : ''}</b><span class="rk-tn">${TIERS[r.tier].n}</span></span></span><span class="rk-sc"><span class="rk-bg ${r.tier === 7 ? 'rk-unreal' : ''}">${badgeSvg(r.tier)}</span><b>${Math.round(r.rating)}<small>pts</small></b></span></a>`;
+    return `<a class="card item rk-row t${r.tier} ${me ? 'me' : ''}" href="${link(r)}"><span class="rk-n">${i + 1}</span><span class="mem"><span class="rk-ring">${av(r.u)}</span><span><b>${esc(r.u.name || L('Sans nom', 'Без імені'))}${b}${me ? L(' (moi)', ' (я)') : ''}</b><span class="rk-tn">${TIERS[r.tier].n}</span></span></span><span class="rk-sc"><span class="rk-bg ${r.tier === 7 ? 'rk-unreal' : ''}">${badgeSvg(r.tier)}</span><b>${Math.round(r.rating)}<small>${PTS()}</small></b></span></a>`;
   };
   const pod = (r, i) => `<a class="rk-p p${i + 1} t${r.tier}" href="${link(r)}">
     ${i === 0 ? '<svg class="rk-crown" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 18l-1.2-9.5 4.7 4L12 6l4 6.5 4.7-4L19.5 18z" fill="#f5c518" stroke="#b8860b" stroke-width="1" stroke-linejoin="round"/></svg>' : ''}
-    <span class="rk-pm"><span class="rk-ring">${av(r.u, 'xl')}</span><i>${i + 1}</i></span><b>${esc((r.u.name || 'Sans nom').split(' ')[0])}</b>
-    <span class="rk-bg ${r.tier === 7 ? 'rk-unreal' : ''}">${badgeSvg(r.tier)}</span><span class="rk-pp">${Math.round(r.rating)}<small>pts</small></span><span class="rk-col"></span></a>`;
+    <span class="rk-pm"><span class="rk-ring">${av(r.u, 'xl')}</span><i>${i + 1}</i></span><b>${esc(r.u.name ? r.u.name.split(' ')[0] : L('Sans', 'Без імені'))}</b>
+    <span class="rk-bg ${r.tier === 7 ? 'rk-unreal' : ''}">${badgeSvg(r.tier)}</span><span class="rk-pp">${Math.round(r.rating)}<small>${PTS()}</small></span><span class="rk-col"></span></a>`;
   let q = '';
   const drawList = () => {
     $('#rkt').querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.t === tab));
     const l = list(), box = $('#rkl'), world = tab === 'all';
-    if (!l.length) { box.innerHTML = `<div class="card pg-e mute">${world ? 'Personne n’est encore classé. Note tes charges dans tes séances pour ouvrir le bal !' : 'Aucun de tes amis n’est encore classé. Abonne-toi à des membres avec la loupe de l’onglet Social.'}</div>`; return; }
-    const head = `<p class="rk-cnt mute"><span class="rk-live" title="Mis à jour en temps réel">En direct</span> ${world ? `${l.length} classé${l.length > 1 ? 's' : ''} dans le monde` : `${l.length} classé${l.length > 1 ? 's' : ''} parmi tes amis`}</p>`;
+    if (!l.length) { box.innerHTML = `<div class="card pg-e mute">${world ? L('Personne n’est encore classé. Note tes charges dans tes séances pour ouvrir le bal !', 'Поки що ніхто не має рангу. Записуй ваги в тренуваннях і стань першим!') : L('Aucun de tes amis n’est encore classé. Abonne-toi à des membres avec la loupe de l’onglet Social.', 'Ніхто з твоїх друзів ще не має рангу. Підпишись на учасників через лупу на вкладці «Спільнота».')}</div>`; return; }
+    const head = `<p class="rk-cnt mute"><span class="rk-live" title="${L('Mis à jour en temps réel', 'Оновлюється в реальному часі')}">${L('En direct', 'Наживо')}</span> ${world ? L(`${l.length} classé${l.length > 1 ? 's' : ''} dans le monde`, `Учасників з рангом у світі: ${l.length}`) : L(`${l.length} classé${l.length > 1 ? 's' : ''} parmi tes amis`, `Друзів з рангом: ${l.length}`)}</p>`;
     if (q) {
       const f = l.map((r, i) => ({r, i})).filter(x => (x.r.u.name || '').toLowerCase().includes(q));
-      box.innerHTML = f.length ? f.map(x => row(x.r, x.i)).join('') : '<p class="mute">Aucun membre classé avec ce nom.</p>'; return;
+      box.innerHTML = f.length ? f.map(x => row(x.r, x.i)).join('') : `<p class="mute">${L('Aucun membre classé avec ce nom.', 'Немає учасників з рангом із таким іменем.')}</p>`; return;
     }
     const top3 = l.length >= 3 ? l.slice(0, 3) : [], from = top3.length ? 3 : 0;
     box.innerHTML = `${head}${top3.length ? `<div class="rk-pod">${[1, 0, 2].map(i => pod(top3[i], i)).join('')}</div>` : ''}
       ${l.slice(from, shown).map((r, i) => row(r, i + from)).join('')}
-      ${l.length > shown ? '<p><button class="alt" id="rkmore" style="width:100%">Voir plus</button></p>' : ''}
-      ${l.some(r => r.uid === user.uid) && !l.slice(0, shown).some(r => r.uid === user.uid) ? '<p><button class="alt" id="rkme2" style="width:100%">Voir ma position</button></p>' : ''}`;
+      ${l.length > shown ? '<p><button class="alt" id="rkmore" style="width:100%">' + L('Voir plus', 'Показати більше') + '</button></p>' : ''}
+      ${l.some(r => r.uid === user.uid) && !l.slice(0, shown).some(r => r.uid === user.uid) ? '<p><button class="alt" id="rkme2" style="width:100%">' + L('Voir ma position', 'Показати моє місце') + '</button></p>' : ''}`;
     if ($('#rkmore')) $('#rkmore').onclick = () => { shown += 50; drawList(); };
     if ($('#rkme2')) $('#rkme2').onclick = () => { shown = l.length; drawList(); const m = box.querySelector('.rk-row.me'); if (m) m.scrollIntoView({behavior: 'smooth', block: 'center'}); };
   };
@@ -633,7 +646,7 @@ async function classePage() {
      - un membre change de rang → la liste se redessine aussitôt ;
      - je modifie mes charges / séances → mon score est recalculé (voir syncMine) et la page suit. */
   let tr = null;
-  const live = () => { const c = document.querySelector('.rk-cnt'); if (c && !c.querySelector('.rk-live')) c.insertAdjacentHTML('afterbegin', '<span class="rk-live" title="Mis à jour en temps réel">En direct</span> '); };
+  const live = () => { const c = document.querySelector('.rk-cnt'); if (c && !c.querySelector('.rk-live')) c.insertAdjacentHTML('afterbegin', `<span class="rk-live" title="${L('Mis à jour en temps réel', 'Оновлюється в реальному часі')}">${L('En direct', 'Наживо')}</span> `); };
   const redraw = () => { clearTimeout(tr); tr = setTimeout(() => { if (!$('#rkl')) return; all = build(); drawMe(); drawList(); live(); if (res && res.tier > 0) { recordSnap(res.rating, res.tier).catch(() => {}); } drawEv(); }, 60); };
   const offB = RKB.on(async (t, d) => {
     if (!$('#rkl')) return;
@@ -649,9 +662,9 @@ async function classePage() {
   rkStopFn = () => { offB(); clearTimeout(tr); };
   try { pageUnsub = rkStopFn; } catch (e) {}
   if ($('#rkall')) $('#rkall').onclick = async () => {
-    const b = $('#rkall'), r = $('#rkallr'); b.disabled = true; b.textContent = 'Calcul en cours…';
-    try { const n = await recomputeAll(); r.textContent = n + ' membre' + (n > 1 ? 's' : '') + ' mis à jour.'; r.hidden = false; await rkLoad(true); setTimeout(classePage, 1200); }
-    catch (e) { r.textContent = 'Erreur pendant la ' + (e.step || 'opération') + ' : ' + e.message + (e.code === 'permission-denied' ? ' — publie la dernière version de firestore.rules.' : ''); r.hidden = false; b.disabled = false; b.textContent = 'Recalculer tous les membres'; }
+    const b = $('#rkall'), r = $('#rkallr'); b.disabled = true; b.textContent = L('Calcul en cours…', 'Триває обчислення…');
+    try { const n = await recomputeAll(); r.textContent = L(n + ' membre' + (n > 1 ? 's' : '') + ' mis à jour.', 'Оновлено учасників: ' + n + '.'); r.hidden = false; await rkLoad(true); setTimeout(classePage, 1200); }
+    catch (e) { r.textContent = L('Erreur pendant la ', 'Помилка під час ') + (e.step || L('opération', 'операції')) + L(' : ', ': ') + e.message + (e.code === 'permission-denied' ? L(' — publie la dernière version de firestore.rules.', ' — опублікуй останню версію firestore.rules.') : ''); r.hidden = false; b.disabled = false; b.textContent = L('Recalculer tous les membres', 'Перерахувати всіх учасників'); }
   };
 }
 
