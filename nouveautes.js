@@ -19,6 +19,15 @@
 
 const UPDATES = [
   {
+    date: '2026-12-30',
+    title: 'Un nouvel événement chaque mois',
+    items: [
+      ['Événements', 'À partir du 1er janvier, le Pass Nouveau Départ : valide tes journées, monte jusqu’à 20 paliers et gagne des WeakCoins.'],
+      ['Événements', 'Chaque mois a ensuite son propre pass. En décembre, le calendrier de l’Avent revient à cette place.'],
+      ['Langues', 'WeakGym est maintenant disponible en ukrainien.']
+    ]
+  },
+  {
     date: '2026-12-26',
     title: 'Traductions bien plus complètes',
     items: [
@@ -209,7 +218,7 @@ const UPDATES = [
 const fmt = d => new Date(d + 'T12:00:00').toLocaleDateString((window.WG && WG.loc) || 'fr-FR', {day: 'numeric', month: 'long', year: 'numeric'});
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 
-const TAGC = {'Classé': '#e8a317', 'Quêtes': '#2fb67c', 'Boutique': '#8b5cf6', 'Poids': '#3b82f6', 'Notifications': '#ef4444', 'Musique': '#1db954', 'Badge': '#f59e0b', 'Accueil': '#06b6d4', 'Compte': '#64748b', 'Séances': '#ec4899', 'Annonces': '#f97316', 'Nouveautés': '#6366f1', 'Connexion': '#14b8a6', 'Assistant': '#a855f7', 'Assistance': '#0ea5e9'};
+const TAGC = {'Événements': '#c58a10', 'Classé': '#e8a317', 'Quêtes': '#2fb67c', 'Boutique': '#8b5cf6', 'Poids': '#3b82f6', 'Notifications': '#ef4444', 'Musique': '#1db954', 'Badge': '#f59e0b', 'Accueil': '#06b6d4', 'Compte': '#64748b', 'Séances': '#ec4899', 'Annonces': '#f97316', 'Nouveautés': '#6366f1', 'Connexion': '#14b8a6', 'Assistant': '#a855f7', 'Assistance': '#0ea5e9'};
 const tcol = t => TAGC[t] || 'var(--acc)';
 const ymdNow = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 const rel = d => {
