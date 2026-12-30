@@ -3,6 +3,13 @@
    Pour ajouter un texte : copie le français EXACTEMENT comme il apparaît dans l'appli (apostrophes ’ comprises).
    Un texte absent reste en français : rien ne casse. */
 window.WG_DICT = [
+/* ---- événements et ukrainien (2026-12-30) ---- */
+["Événements","Events","Events","Eventos"],
+["Un nouvel événement chaque mois","A new event every month","Jeden Monat ein neues Event","Un nuevo evento cada mes"],
+["À partir du 1er janvier, le Pass Nouveau Départ : valide tes journées, monte jusqu’à 20 paliers et gagne des WeakCoins.","From 1 January, the Fresh Start Pass: check in daily, climb up to 20 tiers and earn WeakCoins.","Ab dem 1. Januar der Neustart-Pass: Tage abhaken, bis zu 20 Stufen erklimmen und WeakCoins verdienen.","Desde el 1 de enero, el Pase Nuevo Comienzo: valida tus días, sube hasta 20 niveles y gana WeakCoins."],
+["Chaque mois a ensuite son propre pass. En décembre, le calendrier de l’Avent revient à cette place.","After that, each month has its own pass. In December, this slot goes to the Advent calendar.","Danach hat jeder Monat seinen eigenen Pass. Im Dezember steht hier der Adventskalender.","Después, cada mes tiene su propio pase. En diciembre, este espacio es para el calendario de Adviento."],
+["WeakGym est maintenant disponible en ukrainien.","WeakGym is now available in Ukrainian.","WeakGym gibt es jetzt auf Ukrainisch.","WeakGym ya está disponible en ucraniano."],
+["Langues","Languages","Sprachen","Idiomas"],
 /* ---- général ---- */
 ["Chargement…","Loading…","Wird geladen…","Cargando…"],
 ["Chargement de WeakGym","Loading WeakGym","WeakGym wird geladen","Cargando WeakGym"],
