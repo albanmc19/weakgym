@@ -1517,8 +1517,8 @@ async function home() {
   <div class="hm">${tile('#/poids', 'm_poids', 'g1', 'Poids', w ? fmtNum(w.kg) + ' kg · ' + short(w.date) : 'Ajouter une pesée')}${tile('#/musique', 'music', 'g4', 'Musique', 'Spotify')}${tile('#/assistance', 'm_aide', 'g2', 'Assistance', isAdmin ? (unread ? `${unread} ticket${unread > 1 ? 's' : ''} à traiter` : 'Tickets des membres') : (unread ? `${unread} réponse${unread > 1 ? 's' : ''}` : 'Un souci ? Ouvre un ticket'), unread || '')}${tile('#/parrainage', 'm_gift', 'g5', 'Parrainage', 'Invite tes amis')}${tile('#/nouveautes', 'm_news', 'g3', 'Nouveautés', window.wgNews ? 'Dernière mise à jour · ' + wgNews.label : 'Les changements de l’appli')}${isAdmin ? tile('#/admin', 'm_sliders', 'g0', 'Gérer', pend ? pend + ' séance' + (pend > 1 ? 's' : '') + ' à valider' : 'Séances et inscrits', pend || '') : tile('#/proposer', 'm_propose', 'g0', 'Proposer', 'Ta séance au calendrier')}</div>
   <div class="wg-ad" data-slot="accueil"></div>`;
   try { window.wcLoginMount && wcLoginMount(document.getElementById('wcdl')); } catch (e) {}   // Connexion quotidienne (connexion.js)
-  try {   // Événement du moment (evenements.js) : carte sous le bandeau ; en décembre le bandeau ouvre le calendrier
-    window.wgEventMount && wgEventMount(document.getElementById('wcnoel'));
+  try {   // Calendrier de l'Avent (noel.js) : carte sous le bandeau + bandeau cliquable
+    window.wcAventMount && wcAventMount(document.getElementById('wcnoel'));
     const xg = document.getElementById('xmgo');
     if (xg) { xg.onclick = () => window.wcAventOpen && wcAventOpen(); xg.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); xg.click(); } }; }
   } catch (e) {}
@@ -3654,7 +3654,7 @@ const WGShare = (() => {
 <script src="nouveautes.js"></script>
 <script src="assistance.js"></script>
 <script src="connexion.js"></script>
-<script src="evenements.js"></script>
+<script src="noel.js"></script>
 <script src="classe.js"></script>
 <script src="live.js"></script>
 <script src="update.js"></script>
