@@ -223,7 +223,7 @@ window.__wcAvent = {mount, AMT, dom, openable, daysToXmas, claimDay, opened};   
    - Un palier par jour validé (bouton « Valider ma journée »), 20 paliers par mois, remise à zéro le 1er.
    - Le jour et le mois sont ceux de Paris (les règles Firestore vérifient la même chose).
    - Données : passState/<uid>_<AAAA-MM> (champ « days ») + preuve wcClaims/<uid>_pass_<AAAA-MM>_<palier> (kind « pass »).
-   - Règles à publier : firestore-evenements.rules.txt. Sans elles, la carte du pass reste cachée.
+   - Règles à publier : firestore.rules.txt (complet). Sans elles, la carte du pass reste cachée.
    - Ces textes portent leurs propres traductions (tableaux ci-dessous), ordre : fr, en, de, es, ru, uk. */
 (() => {
 'use strict';
