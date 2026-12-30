@@ -39,18 +39,18 @@ const TIERS = [
   Object.defineProperty(TIERS[i], 'n', {enumerable: true, get: () => L(fr, uk)});
 });
 const PLACEMENT = 3;      // séances avec charges nécessaires avant d'être classé
-const MAXKG = 500;        // une charge au-dessus est ignorée (faute de frappe)
+const MAXKG = 1000;        // une charge au-dessus est ignorée (faute de frappe)
 const VOL_CAP = 1000;     // points maximum apportés par le volume total
 const RATING_VER = 5;     // à augmenter quand le barème change : tout le monde est alors recalculé aussitôt
 const TOP_N = 18;         // nombre d'exercices (familles) comptés pour la force
-const SET_CAP = 4;        // séries comptées par exercice et par séance (au-delà, pas de points en plus)
-const SET_W = [0, 0, .6, .9, 1];   // part du bonus selon le nombre de séries : 3 séries au poids max donnent déjà 90 % du bonus
+const SET_CAP = 5;        // séries comptées par exercice et par séance (au-delà, pas de points en plus)
+const SET_W = [0, 0, .6, .9, 1, 1.4];   // part du bonus selon le nombre de séries : 3 séries au poids max donnent déjà 90 % du bonus
 const SET_BONUS = .35;    // bonus maximal de régularité sur les séries : +35 % de la charge moyenne avec SET_CAP séries
 const VAR_PT = 6;         // points par exercice différent travaillé avec des charges (variété)
 const VAR_CAP = 120;      // points maximum apportés par la variété
 const WALK_PT = 1 / 3;     // marche sur tapis : 1 point toutes les 3 minutes (soit 20 pts par heure)
-const WALK_CAP = 600;      // points maximum apportés par la marche sur tapis
-const WALK_MAXMIN = 180;   // minutes maximum comptées par séance et par exercice (faute de frappe)
+const WALK_CAP = 6000;      // points maximum apportés par la marche sur tapis
+const WALK_MAXMIN = 1800;   // minutes maximum comptées par séance et par exercice (faute de frappe)
 
 const tierOf = (rating, sessions) => {
   if (sessions < PLACEMENT) return 0;
