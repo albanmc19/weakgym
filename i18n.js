@@ -23,14 +23,15 @@
   var MAP = new Map();
   (window.WG_DICT || []).forEach(function (r) { MAP.set(norm(r[0]), r); });
   var PAT = window.WG_PAT || [];
-  var RU = window.WG_RU || {}, RUP = window.WG_RU_PAT || [];   // russe : traductions dans i18n-ru.js
-  var UK = window.WG_UK || {}, UKP = window.WG_UK_PAT || [];  // ukrainien : traductions dans i18n-uk.js
+  /* langues à fichier séparé (clé = texte français, motifs dans le même ordre que WG_PAT) :
+     russe → i18n-ru.js (WG_RU, WG_RU_PAT) ; ukrainien → i18n-uk.js (WG_UK, WG_UK_PAT) */
+  var EXT = {ru: [window.WG_RU || {}, window.WG_RU_PAT || []], uk: [window.WG_UK || {}, window.WG_UK_PAT || []]};
 
   function lookup(core) {
-    if (lang === 'ru' || lang === 'uk') {
-      var D = lang === 'ru' ? RU : UK, P = lang === 'ru' ? RUP : UKP;
+    if (EXT[lang]) {
+      var D = EXT[lang][0], DP = EXT[lang][1];
       if (D[core]) return D[core];
-      for (var k = 0; k < PAT.length; k++) if (PAT[k][0].test(core) && P[k] != null) return core.replace(PAT[k][0], P[k]);
+      for (var k = 0; k < PAT.length; k++) if (PAT[k][0].test(core) && DP[k] != null) return core.replace(PAT[k][0], DP[k]);
       return null;
     }
     var r = MAP.get(core);
