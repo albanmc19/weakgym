@@ -20,6 +20,20 @@
 const UPDATES = [
   {
     date: '2026-12-30',
+    title: 'Un logo aux couleurs de janvier',
+    items: [
+      ['Événements', 'WeakGym porte la couronne des rois et fête la nouvelle année.']
+    ]
+  },
+  {
+    date: '2026-12-30',
+    title: 'Le Classé en ukrainien',
+    items: [
+      ['Classé', 'La page Classé est maintenant traduite en ukrainien : rangs, graphique, classement et explications.']
+    ]
+  },
+  {
+    date: '2026-12-30',
     title: 'Un nouvel événement chaque mois',
     items: [
       ['Événements', 'À partir du 1er janvier, le Pass Nouveau Départ : valide tes journées, monte jusqu’à 20 paliers et gagne des WeakCoins.'],
