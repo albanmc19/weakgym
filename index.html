@@ -1693,12 +1693,12 @@ async function viewSession(id, label) {
   }).catch(() => {});
   const render = () => {
     const n = s.exercises.filter((_, i) => mine.done[i]).length, nxt = s.exercises.findIndex((_, i) => !mine.done[i]);
-    app.innerHTML = `<p class="mute">${label || fmt(s.date)}</p><h1>${esc(s.title)}</h1>${s.optional === true ? '<p class="card" role="note" style="margin:10px 0">💡 <b>Séance optionnelle</b> : elle n’est pas obligatoire, fais-la si tu en as envie.</p>' : ''}${sTag(s)}
+    app.innerHTML = `<p class="mute">${label || fmt(s.date)}</p><h1>${esc(s.title)}</h1>${sTag(s)}
     <p class="mute">${label ? fmt(s.date) + ' · ' : ''}${n}/${s.exercises.length} exercices faits · ${Object.values(mine.sd).reduce((t, a) => t + a.filter(Boolean).length, 0)}/${Object.values(mine.sd).reduce((t, a) => t + a.length, 0)} séries validées</p>
     <div class="bar"><i style="width:${s.exercises.length ? n / s.exercises.length * 100 : 0}%"></i></div>
     ${n && n === s.exercises.length ? '<div class="card fin">Séance terminée. Bien joué.</div>' : ''}
     <div class="exl">${s.exercises.map((e, i) => `<article class="xc ${mine.done[i] ? 'done' : ''} ${i === nxt ? 'now' : ''}">
-      <div class="xh"><input type="checkbox" id="c${i}" data-i="${i}" ${mine.done[i] ? 'checked' : ''}>${exIco(e.name, e.cat)}<label for="c${i}" class="nm">${esc(e.name)}</label><span class="xlw" data-xl="${i}"></span><span class="xn">${i + 1}/${s.exercises.length}</span></div>
+      <div class="xh"><input type="checkbox" id="c${i}" data-i="${i}" ${mine.done[i] ? 'checked' : ''}>${exIco(e.name, e.cat)}<label for="c${i}" class="nm">${esc(e.name)}</label>${e.optional === true ? '<span class="tag">Optionnel · +5 WeakCoins</span>' : ''}<span class="xlw" data-xl="${i}"></span><span class="xn">${i + 1}/${s.exercises.length}</span></div>
       <div class="pills">${e.sets || e.reps ? `<span class="pill">${e.sets && e.reps ? esc(e.sets) + ' × ' + esc(e.reps) : e.sets ? esc(e.sets) + ' séries' : esc(e.reps) + ' reps'}</span>` : ''}${e.load ? `<span class="pill">Prévu : ${esc(e.load)}</span>` : ''}${parseRest(e.rest) ? `<button class="pill" data-rest="${i}" aria-label="Lancer le chrono de repos">Repos ${esc(e.rest)}</button>` : e.rest ? `<span class="pill">Repos ${esc(e.rest)}</span>` : ''}</div>
       ${e.notes ? `<p class="xnote">${esc(e.notes)}</p>` : ''}
       <div class="last" data-last="${i}"></div>
@@ -1754,7 +1754,7 @@ async function viewSession(id, label) {
     const base = {uid: user.uid, name: nm(user), sessionId: id, done: mine.done, w: mine.w, sets, note: mine.note, updatedAt: t0};
     if (window.__wgSdOk === false) await logRef.set(base);
     else { try { await logRef.set({...base, sd: mine.sd}); } catch (e) { if (e && e.code === 'permission-denied') { window.__wgSdOk = false; await logRef.set(base); } else throw e; } }   // si tes règles Firestore refusent le champ « sd », on enregistre comme avant
-    try { !perso && window.wcSession && wcSession(id, s.exercises.length, mine.done); } catch (e) {}   // WeakCoin : récompense si la séance est terminée
+    try { !perso && window.wcSession && wcSession(id, s.exercises.length, mine.done, s.req); } catch (e) {}   // WeakCoin : récompense si la séance est terminée
     if (dirtyAt <= t0) { try { localStorage.removeItem(dk); } catch (e) {} }   // rien de plus récent à envoyer : le brouillon n'est plus utile
     delete histCache[user.uid];
     if (manual) { if ($('#ok')) $('#ok').textContent = 'Enregistré'; } else render();
@@ -1798,7 +1798,7 @@ function copyModal(src) {
     const v = q('#cd').value, list = dates.length ? dates : (v ? [v] : []);
     if (!list.length) return;
     const b = db.batch(), ids = [], cv = q('#ccat').value, cat = cv === 'keep' ? src.cat : cv;
-    list.forEach(d => { const r = db.collection('sessions').doc(); ids.push(r.id); b.set(r, {title: src.title, date: d, ...(SCATS[cat] ? {cat} : {}), ...(src.optional === true ? {optional: true} : {}), ...(src.author ? {author: src.author} : {}), exercises: clone(src.exercises)}); });
+    list.forEach(d => { const r = db.collection('sessions').doc(); ids.push(r.id); b.set(r, {title: src.title, date: d, ...(SCATS[cat] ? {cat} : {}), ...(src.author ? {author: src.author} : {}), exercises: clone(src.exercises), ...reqOf(src.exercises)}); });
     try { await b.commit(); } catch (e) { return alert(e.message); }
     close();
     if (ids.length === 1) location.hash = '#/admin/' + ids[0];
@@ -1856,7 +1856,7 @@ async function calendarPage() {
     $('#ctoday').onclick = async () => { const n = new Date(); cal.y = n.getFullYear(); cal.m = n.getMonth(); cal.sel = today(); await loadLogs(); draw(); };
     if ($('#cph')) $('#cph').onclick = async () => {
       const s = sessions.find(x => x.id === $('#cps').value);
-      try { await db.collection('sessions').add({title: s.title, date: cal.sel, ...(SCATS[s.cat] ? {cat: s.cat} : {}), ...(s.optional === true ? {optional: true} : {}), ...(s.author ? {author: s.author} : {}), exercises: clone(s.exercises)}); calendarPage(); } catch (e) { alert(e.message); }
+      try { await db.collection('sessions').add({title: s.title, date: cal.sel, ...(SCATS[s.cat] ? {cat: s.cat} : {}), ...(s.author ? {author: s.author} : {}), exercises: clone(s.exercises), ...reqOf(s.exercises)}); calendarPage(); } catch (e) { alert(e.message); }
     };
     let x0 = null; const g = $('#cg');
     g.ontouchstart = e => { x0 = e.touches[0].clientX; };
@@ -2098,6 +2098,8 @@ const parseLines = t => t.split('\n').map(l => l.trim()).filter(Boolean).slice(0
   const [name, sr, load, rest, notes] = l.split('|').map(x => x.trim()), m = /^(\d+)\s*[x×*]\s*(.+)$/i.exec(sr || '');
   return {...blank(), name: name || '', sets: m ? m[1] : '', reps: m ? m[2] : (sr || ''), load: load || '', rest: rest || '', notes: notes || ''};
 });
+// exercices obligatoires d'une séance (vérifiés par les règles) ; rien si aucun exercice n'est optionnel
+const reqOf = ex => ex.some(e => e.optional === true) ? {req: Object.fromEntries(ex.map((e, i) => [String(i), e.optional !== true]).filter(x => x[1]))} : {};
 async function editSession(id, preset) {
   let s = {title: '', date: /^\d{4}-\d{2}-\d{2}$/.test(preset || '') ? preset : today(), exercises: [blank()]};
   if (id) { const d = await db.collection('sessions').doc(id).get(); if (d.exists) s = d.data(); }
@@ -2112,7 +2114,6 @@ async function editSession(id, preset) {
     <label for="t">Titre</label><input id="t" maxlength="100" value="${esc(s.title)}" placeholder="Pecs / triceps">
     <label for="d">Date</label><input id="d" type="date" value="${esc(s.date)}">
     <label for="cat">Catégorie</label><select id="cat">${sOpts(s.cat, 'Aucune catégorie')}</select>
-    <label class="keep"><input type="checkbox" id="opt" ${s.optional ? 'checked' : ''}><span>Séance optionnelle (pas obligatoire)</span></label>
     ${id ? '' : `<div class="card"><b>Gagner du temps</b>
       <label for="tpl">Partir d’une séance existante</label><div class="row nowrap"><select id="tpl"><option value="">Choisir…</option>${existing.map(x => `<option value="${esc(x.id)}">${esc(x.title)} — ${esc(fmt(x.date))}</option>`).join('')}</select><button class="alt" id="tplgo" style="flex:none">Charger</button></div>
       <label for="rep">Répéter chaque semaine</label><select id="rep">${[1, 2, 3, 4, 6, 8, 12].map(n => `<option value="${n}" ${n === s.rep ? 'selected' : ''}>${n === 1 ? 'Une seule fois' : n + ' semaines (même jour)'}</option>`).join('')}</select>
@@ -2123,12 +2124,14 @@ async function editSession(id, preset) {
       <div class="row" style="margin-top:8px">${field(i, 'sets', 'Séries', e.sets)}${field(i, 'reps', 'Reps', e.reps)}${field(i, 'load', 'Charge', e.load)}${field(i, 'rest', 'Repos', e.rest)}</div>
       <div style="margin-top:8px">${field(i, 'notes', 'Consigne (tempo, technique…)', e.notes)}</div>
       <label class="keep"><input type="checkbox" data-min="${i}" ${isTime(e) ? 'checked' : ''}><span>Exercice en minutes (décoché = en kg)</span></label>
+      <label class="keep"><input type="checkbox" data-optx="${i}" ${e.optional === true ? 'checked' : ''}><span>Exercice optionnel</span></label>
       <div style="margin-top:8px"><input type="url" inputmode="url" autocapitalize="off" maxlength="${LIM.video}" data-i="${i}" data-k="video" value="${esc(e.video)}" placeholder="Lien vidéo YouTube ou Vimeo (optionnel)" aria-label="Lien vidéo"></div>
       <p class="row" style="margin:10px 0 0;flex:none"><button class="link" data-up="${i}" ${i ? '' : 'disabled'}>Monter</button><button class="link" data-down="${i}" ${i < s.exercises.length - 1 ? '' : 'disabled'}>Descendre</button><button class="link" data-cp="${i}">Dupliquer</button><button class="link" data-rm="${i}">Retirer</button></p></div>`).join('')}
     <p class="row stick"><button class="alt" id="add">+ Ajouter un exercice</button><button id="sv">Enregistrer la séance</button></p>`;
-    const read = () => { s.title = $('#t').value; s.date = $('#d').value; s.cat = $('#cat').value; s.optional = $('#opt').checked; if ($('#rep')) s.rep = +$('#rep').value; if ($('#bulk')) s.bulk = $('#bulk').value; app.querySelectorAll('[data-k]').forEach(i => s.exercises[i.dataset.i][i.dataset.k] = i.value); };
+    const read = () => { s.title = $('#t').value; s.date = $('#d').value; s.cat = $('#cat').value; if ($('#rep')) s.rep = +$('#rep').value; if ($('#bulk')) s.bulk = $('#bulk').value; app.querySelectorAll('[data-k]').forEach(i => s.exercises[i.dataset.i][i.dataset.k] = i.value); };
     const on = (sel, f) => app.querySelectorAll(sel).forEach(b => b.onclick = () => { read(); f(+Object.values(b.dataset)[0]); draw(); });
     const empty = () => s.exercises.length === 1 && !s.exercises[0].name.trim();
+    app.querySelectorAll('[data-optx]').forEach(c => c.onchange = () => { s.exercises[+c.dataset.optx].optional = c.checked; });
     app.querySelectorAll('[data-min]').forEach(c => c.onchange = () => { s.exercises[+c.dataset.min].min = c.checked; });
     $('#add').onclick = () => { read(); s.exercises.push(blank()); draw(); };
     if ($('#tplgo')) $('#tplgo').onclick = () => { read(); const t = existing.find(x => x.id === $('#tpl').value); if (!t) return; if (!s.title.trim()) s.title = t.title; if (!s.cat && t.cat) s.cat = t.cat; s.exercises = clone(t.exercises); draw(); };
@@ -2139,13 +2142,13 @@ async function editSession(id, preset) {
     on('[data-down]', i => { if (i < s.exercises.length - 1) [s.exercises[i + 1], s.exercises[i]] = [s.exercises[i], s.exercises[i + 1]]; });
     $('#sv').onclick = async () => {
       read();
-      const ex = s.exercises.filter(e => e.name.trim()).map(e => { const o = {}; Object.keys(LIM).forEach(k => o[k] = String(e[k] || '').trim().slice(0, LIM[k])); o.min = isTime(e); return o; });
+      const ex = s.exercises.filter(e => e.name.trim()).map(e => { const o = {}; Object.keys(LIM).forEach(k => o[k] = String(e[k] || '').trim().slice(0, LIM[k])); o.min = isTime(e); if (e.optional === true) o.optional = true; return o; });
       const bad = ex.find(e => e.video && !okUrl(e.video)); if (bad) return alert('Lien vidéo invalide pour « ' + bad.name + ' » : https:// et YouTube ou Vimeo uniquement.');
       if (!s.title.trim() || !ex.length || !/^\d{4}-\d{2}-\d{2}$/.test(s.date)) return alert('Il faut un titre, une date et au moins un exercice.');
       $('#sv').disabled = true;
       const dates = id ? [s.date] : Array.from({length: s.rep || 1}, (_, k) => addDays(s.date, 7 * k));
       const b = db.batch(); let first;
-      dates.forEach((d, k) => { const r = id ? db.collection('sessions').doc(id) : db.collection('sessions').doc(); if (!k) first = r.id; b.set(r, {title: s.title.trim().slice(0, 100), date: d, ...(SCATS[s.cat] ? {cat: s.cat} : {}), ...(s.optional === true ? {optional: true} : {}), ...(s.author ? {author: s.author} : {}), exercises: clone(ex)}); });
+      dates.forEach((d, k) => { const r = id ? db.collection('sessions').doc(id) : db.collection('sessions').doc(); if (!k) first = r.id; b.set(r, {title: s.title.trim().slice(0, 100), date: d, ...(SCATS[s.cat] ? {cat: s.cat} : {}), ...(s.author ? {author: s.author} : {}), exercises: clone(ex), ...reqOf(ex)}); });
       try { await b.commit(); } catch (e) { $('#sv').disabled = false; return alert(e.message); }
       location.hash = dates.length > 1 ? '#/calendrier' : '#/seance/' + first;
     };
