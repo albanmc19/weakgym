@@ -2,6 +2,10 @@
    WG_UK     : "texte français exact" → traduction (mêmes textes que i18n-dict.js).
    WG_UK_PAT : dans le MÊME ORDRE que WG_PAT (i18n-dict.js) : ne pas insérer au milieu. */
 window.WG_UK = {
+"Un logo aux couleurs de janvier": "Логотип у січневому стилі",
+"WeakGym porte la couronne des rois et fête la nouvelle année.": "WeakGym вдягає королівську корону та святкує Новий рік.",
+"Le Classé en ukrainien": "Рейтинг українською",
+"La page Classé est maintenant traduite en ukrainien : rangs, graphique, classement et explications.": "Сторінку рейтингу тепер перекладено українською: ранги, графік, таблицю та пояснення.",
 "Chargement…": "Завантаження…",
 "Chargement de WeakGym": "Завантаження WeakGym",
 "Annuler": "Скасувати",
