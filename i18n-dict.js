@@ -3,6 +3,10 @@
    Pour ajouter un texte : copie le français EXACTEMENT comme il apparaît dans l'appli (apostrophes ’ comprises).
    Un texte absent reste en français : rien ne casse. */
 window.WG_DICT = [
+["Un logo aux couleurs de janvier", "A logo in January colours", "Ein Logo in Januarfarben", "Un logo con los colores de enero"],
+["WeakGym porte la couronne des rois et fête la nouvelle année.", "WeakGym wears the kings’ crown and celebrates the new year.", "WeakGym trägt die Dreikönigskrone und feiert das neue Jahr.", "WeakGym se pone la corona de Reyes y celebra el año nuevo."],
+["Le Classé en ukrainien","Ranked in Ukrainian","Rangliste auf Ukrainisch","Clasificatorio en ucraniano"],
+["La page Classé est maintenant traduite en ukrainien : rangs, graphique, classement et explications.","The Ranked page is now translated into Ukrainian: ranks, chart, leaderboard and explanations.","Die Ranglisten-Seite ist jetzt ins Ukrainische übersetzt: Ränge, Diagramm, Rangliste und Erklärungen.","La página de clasificación ya está traducida al ucraniano: rangos, gráfico, clasificación y explicaciones."],
 /* ---- événements et ukrainien (2026-12-30) ---- */
 ["Événements","Events","Events","Eventos"],
 ["Un nouvel événement chaque mois","A new event every month","Jeden Monat ein neues Event","Un nuevo evento cada mes"],
