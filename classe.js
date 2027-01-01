@@ -592,6 +592,7 @@ async function classePage() {
         <div class="rk-info"><span class="kicker">${L('Mon rang', 'Мій ранг')}</span><h2>${T.n}</h2>
           <p class="rk-pts"><b>${res.rating}</b> ${PTS()}${t && pos ? ` · <span>#${pos} ${L('sur', 'з')} ${all.length}</span>` : ''}</p>
           <div class="rk-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><i style="width:${pct}%"></i></div>
+          ${nx ? `<div class="rk-ends"><span>${T.n}</span><span>${nx.n}</span></div>` : ''}
           <p class="mute rk-sub">${sub}</p>${res.since ? `<p class="mute rk-sub" style="margin-top:4px">${L(`Calculé sur ${res.sessions} séance${res.sessions > 1 ? 's' : ''} depuis le`, `Враховано ${res.sessions} ${pl(res.sessions, 'тренування', 'тренування', 'тренувань')}, починаючи з`)} ${esc(new Date(res.since + 'T12:00').toLocaleDateString(WG.loc, {day: 'numeric', month: 'long', year: 'numeric'}))}${UK() ? '' : '.'}</p>` : ''}</div>
         <label class="chk rk-show" ${t ? '' : 'style="opacity:.55"'}><input id="rksh" type="checkbox" ${show ? 'checked' : ''} ${t ? '' : 'disabled'}> ${t ? L('Afficher mon badge sur mon profil', 'Показувати мій значок у профілі') : L('Badge disponible à partir de Bronze', 'Значок доступний з рангу «Бронза»')}</label>
       </div>
