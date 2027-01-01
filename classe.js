@@ -40,17 +40,13 @@ const TIERS = [
 });
 const PLACEMENT = 3;      // séances avec charges nécessaires avant d'être classé
 const MAXKG = 1000;        // une charge au-dessus est ignorée (faute de frappe)
-const VOL_CAP = 1000;     // points maximum apportés par le volume total
-const RATING_VER = 6;     // à augmenter quand le barème change : tout le monde est alors recalculé aussitôt
+const RATING_VER = 7;     // à augmenter quand le barème change : tout le monde est alors recalculé aussitôt
 const REP_CAP = 30;       // reps comptées par série : force et endurance sont ramenées à la même échelle (charge × (1 + reps/30))
-const TOP_N = 18;         // nombre d'exercices (familles) comptés pour la force
 const SET_CAP = 5;        // séries comptées par exercice et par séance (au-delà, pas de points en plus)
 const SET_W = [0, 0, .6, .9, 1, 1.4];   // part du bonus selon le nombre de séries : 3 séries au poids max donnent déjà 90 % du bonus
 const SET_BONUS = .35;    // bonus maximal de régularité sur les séries : +35 % de la charge moyenne avec SET_CAP séries
 const VAR_PT = 6;         // points par exercice différent travaillé avec des charges (variété)
-const VAR_CAP = 120;      // points maximum apportés par la variété
 const WALK_PT = 1 / 3;     // marche sur tapis : 1 point toutes les 3 minutes (soit 20 pts par heure)
-const WALK_CAP = 6000;      // points maximum apportés par la marche sur tapis
 const WALK_MAXMIN = 1800;   // minutes maximum comptées par séance et par exercice (faute de frappe)
 
 const tierOf = (rating, sessions) => {
@@ -215,11 +211,11 @@ function famOf0(name) {
 }
 
 /* ---------- calcul du rating ----------
-   Force   = somme, sur les 18 meilleures familles d'exercices, de  coef × (meilleure charge × (1 + reps/30) + bonus séries)
-   Variété = 6 points par exercice différent travaillé avec des charges (plafonné à 120)
+   Force   = somme, sur TOUTES les familles d'exercices (aucun plafond de points), de  coef × (meilleure charge × (1 + reps/30) + bonus séries)
+   Variété = 6 points par exercice différent travaillé avec des charges
    Les reps comptent jusqu'à 30 : une série d'endurance (charge légère, longue) vaut autant qu'une série de force équivalente.
-   Volume  = somme de coef × charge × reps de toutes les séries, divisée par 1000 (plafonnée à 1000 points)
-   Marche  = temps passé sur tapis (séances de base ET séances perso) : 1 point toutes les 3 minutes (plafonné à 600 points)
+   Volume  = somme de coef × charge × reps de toutes les séries, divisée par 1000
+   Marche  = temps passé sur tapis (séances de base ET séances perso) : 1 point toutes les 3 minutes
    Rating  = Force + Volume + Marche */
 async function computeRating(uid) {
   const [logs, ss, ps] = await Promise.all([
@@ -262,11 +258,11 @@ function rate(logs, byId) {
     if (had) { sess++; if (s.date && (!since || s.date < since)) since = s.date; }
   });
   const top = Object.values(fam).map(f => ({name: f.name, kg: f.kg, reps: f.reps, sets: f.sets, coef: f.coef, pts: f.coef * f.best})).sort((a, b) => b.pts - a.pts);
-  const variety = Math.min(VAR_CAP, top.length * VAR_PT);
-  const strength = top.slice(0, TOP_N).reduce((a, f) => a + f.pts, 0), volume = Math.min(VOL_CAP, vol / 1000);
-  const walkPts = Math.min(WALK_CAP, walk * WALK_PT);
+  const variety = top.length * VAR_PT;
+  const strength = top.reduce((a, f) => a + f.pts, 0), volume = vol / 1000;
+  const walkPts = walk * WALK_PT;
   const rating = Math.round(strength + variety + volume + walkPts);
-  return {since, rating, strength: Math.round(strength), variety: Math.round(variety), exos: top.length, volume: Math.round(volume), walk: Math.round(walkPts), walkMin: Math.round(walk), sessions: sess, top: top.slice(0, TOP_N), tier: tierOf(rating, sess)};
+  return {since, rating, strength: Math.round(strength), variety: Math.round(variety), exos: top.length, volume: Math.round(volume), walk: Math.round(walkPts), walkMin: Math.round(walk), sessions: sess, top, tier: tierOf(rating, sess)};
 }
 
 /* ---------- recalcul pour TOUS les membres (administrateur) ----------
@@ -563,11 +559,11 @@ async function classePage() {
     ${isAdmin ? '<div class="card rk-adm"><b>' + L('Administration', 'Адміністрування') + '</b><p class="mute" style="margin:4px 0 10px">' + L('Remet à jour le rang de tous les membres à partir de toutes leurs séances, même ceux qui ne sont pas connectés.', 'Оновлює ранги всіх учасників за всіма їхніми тренуваннями, навіть тих, хто зараз не в мережі.') + '</p><button id="rkall" class="alt" style="width:100%">' + L('Recalculer tous les membres', 'Перерахувати всіх учасників') + '</button><p id="rkallr" class="mute" style="margin:8px 0 0" hidden></p></div>' : ''}
     <details class="card rk-how"><summary>${L('Comment fonctionne le classement ?', 'Як працює рейтинг?')}</summary>
       <p>${L(`Ton <b>rating</b> se calcule avec <b>toutes</b> les charges que tu as notées dans tes séances, anciennes comprises (exercices en kg) et le temps passé à marcher sur tapis. Il se met à jour tout seul à chaque ouverture du classement.`, `Твій <b>рейтинг</b> рахується за <b>всіма</b> вагами, записаними у твоїх тренуваннях, включно зі старими (вправи в кг), і за часом ходьби на доріжці. Він оновлюється сам щоразу, коли відкриваєш рейтинг.`)}</p>
-      <p>${L(`<b>Force</b> : pour chacun de tes 18 meilleurs exercices, on prend ta meilleure charge (augmentée selon le nombre de reps, jusqu’à ${REP_CAP} : une série longue en endurance vaut autant qu’une série lourde en force), à laquelle s’ajoute un <b>bonus de séries</b> : plus tu enchaînes de séries sérieuses sur le même exercice dans une séance (jusqu’à ${SET_CAP}), plus le bonus grimpe (jusqu’à +${Math.round(SET_BONUS * 100)} %). Avec 3 séries à ta charge max, tu obtiens déjà 90 % du bonus. Le tout est multiplié par un coefficient. Un exercice où l’on charge facilement (presse, par exemple) rapporte moins de points par kilo qu’un exercice difficile (développé militaire, curl, élévations…). Les exercices aux haltères sont un peu plus valorisés, car la charge est par main.`, `<b>Сила</b>: для кожної з твоїх 18 найкращих вправ береться найкраща вага (з надбавкою за кількість повторів, до ${REP_CAP}: довгий підхід на витривалість цінується так само, як важкий силовий), а до неї додається <b>бонус за підходи</b>: що більше серйозних підходів тієї самої вправи за тренування (до ${SET_CAP}), то більший бонус (до +${Math.round(SET_BONUS * 100)} %). З 3 підходами з максимальною вагою ти вже отримуєш 90 % бонусу. Усе це множиться на коефіцієнт. Вправа, де легко брати велику вагу (наприклад, жим ногами), дає менше очок за кілограм, ніж складна (жим над головою, згинання на біцепс, підйоми…). Вправи з гантелями цінуються трохи вище, бо вага вказується на одну руку.`)}</p>
-      <p>${L(`<b>Variété</b> : chaque exercice différent travaillé avec des charges rapporte ${VAR_PT} points (plafonné à ${VAR_CAP}).`, `<b>Різноманітність</b>: кожна окрема вправа з вагами дає очок: ${VAR_PT} (максимум ${VAR_CAP}).`)}</p>
+      <p>${L(`<b>Force</b> : pour <b>chacun</b> de tes exercices, sans limite de nombre, on prend ta meilleure charge (augmentée selon le nombre de reps, jusqu’à ${REP_CAP} : une série longue en endurance vaut autant qu’une série lourde en force), à laquelle s’ajoute un <b>bonus de séries</b> : plus tu enchaînes de séries sérieuses sur le même exercice dans une séance (jusqu’à ${SET_CAP}), plus le bonus grimpe (jusqu’à +${Math.round(SET_BONUS * 100)} %). Avec 3 séries à ta charge max, tu obtiens déjà 90 % du bonus. Le tout est multiplié par un coefficient. Un exercice où l’on charge facilement (presse, par exemple) rapporte moins de points par kilo qu’un exercice difficile (développé militaire, curl, élévations…). Les exercices aux haltères sont un peu plus valorisés, car la charge est par main.`, `<b>Сила</b>: для <b>кожної</b> твоєї вправи, без обмеження кількості, береться найкраща вага (з надбавкою за кількість повторів, до ${REP_CAP}: довгий підхід на витривалість цінується так само, як важкий силовий), а до неї додається <b>бонус за підходи</b>: що більше серйозних підходів тієї самої вправи за тренування (до ${SET_CAP}), то більший бонус (до +${Math.round(SET_BONUS * 100)} %). З 3 підходами з максимальною вагою ти вже отримуєш 90 % бонусу. Усе це множиться на коефіцієнт. Вправа, де легко брати велику вагу (наприклад, жим ногами), дає менше очок за кілограм, ніж складна (жим над головою, згинання на біцепс, підйоми…). Вправи з гантелями цінуються трохи вище, бо вага вказується на одну руку.`)}</p>
+      <p>${L(`<b>Variété</b> : chaque exercice différent travaillé avec des charges rapporte ${VAR_PT} points.`, `<b>Різноманітність</b>: кожна окрема вправа з вагами дає очок: ${VAR_PT}.`)}</p>
       <p>${L(`<b>Variantes</b> : chaque version d’un exercice compte à part. Aux <b>haltères</b> (« alter »), la charge est par main : sur les exercices de base (développés, rowing, squat, curl…), <b>40 kg aux haltères rapportent autant que 80 kg à la barre</b>. À la <b>machine</b>, à la <b>poulie</b> ou à la <b>Smith</b>, la charge est plus facile à monter : elle rapporte un peu moins qu’à la barre (×0,75).`, `<b>Варіанти</b>: кожна версія вправи рахується окремо. З <b>гантелями</b> вага вказується на одну руку: у базових вправах (жими, тяги, присідання, згинання…) <b>40 кг гантелями дають стільки ж, як 80 кг зі штангою</b>. У <b>тренажері</b>, на <b>блоці</b> чи в <b>Сміті</b> вагу підняти легше, тому вона дає трохи менше, ніж зі штангою (×0,75).`)}</p>
-      <p>${L(`<b>Volume</b> : tout ce que tu soulèves au fil des séances ajoute des points (plafonné), pour récompenser la régularité.`, `<b>Обсяг</b>: усе, що ти піднімаєш за всі тренування, додає очки (є максимум), щоб винагородити регулярність.`)}</p>
-      <p>${L(`<b>Marche sur tapis</b> : les minutes notées sur un exercice « tapis » ou « marche » rapportent <b>1 point toutes les 3 minutes</b> (séances de base comme séances perso, plafonné à ${WALK_CAP} points).`, `<b>Ходьба на доріжці</b>: хвилини, записані у вправі з доріжкою або ходьбою, дають <b>1 очко за кожні 3 хвилини</b> (у звичайних і власних тренуваннях, максимум очок: ${WALK_CAP}).`)}</p>
+      <p>${L(`<b>Volume</b> : tout ce que tu soulèves au fil des séances ajoute des points, sans maximum, pour récompenser la régularité.`, `<b>Обсяг</b>: усе, що ти піднімаєш за всі тренування, додає очки без обмежень, щоб винагородити регулярність.`)}</p>
+      <p>${L(`<b>Marche sur tapis</b> : les minutes notées sur un exercice « tapis » ou « marche » rapportent <b>1 point toutes les 3 minutes</b> (séances de base comme séances perso, sans maximum).`, `<b>Ходьба на доріжці</b>: хвилини, записані у вправі з доріжкою або ходьбою, дають <b>1 очко за кожні 3 хвилини</b> (у звичайних і власних тренуваннях, без максимуму).`)}</p>
       <p>${L(`Il faut au moins ${PLACEMENT} séances avec des charges ou de la marche sur tapis pour être classé. Les autres exercices en minutes et le cardio ne comptent pas. Seules tes charges comptent, pas ton poids de corps.`, `Щоб отримати ранг, потрібно тренувань з вагами або ходьбою на доріжці щонайменше: ${PLACEMENT}. Інші вправи на хвилини та кардіо не враховуються. Рахуються лише твої ваги, а не вага тіла.`)}</p>
       <div class="rk-lad rk-lad-t">${TIERS.map((T, i) => `<div class="${i ? '' : 'none'}"><span class="rk-bg">${badgeSvg(i)}</span><b>${T.n}</b><small>${i ? T.min + ' ' + PTS() : '< ' + TIERS[1].min + ' ' + PTS()}</small></div>`).join('')}</div>
     </details>
@@ -602,7 +598,7 @@ async function classePage() {
       <div class="rk-lad">${TIERS.slice(1).map((x, i) => `<div class="${i + 1 === t ? 'cur' : i + 1 < t ? 'got' : ''}"><span class="rk-bg">${badgeSvg(i + 1)}</span><b>${x.n}</b><small>${x.min} ${PTS()}</small></div>`).join('')}</div>
       <details class="card rk-det"><summary>${L('Détail de mon score', 'З чого складається мій рахунок')}</summary>
         <div class="stats s3"><div class="stat"><b>${res.strength}</b><span>${L('Force', 'Сила')}</span></div><div class="stat"><b>${res.volume}</b><span>${L('Volume', 'Обсяг')}</span></div><div class="stat"><b>${res.sessions}</b><span>${L('Séances avec charges', 'Тренування з вагами')}</span></div></div>
-        ${res.top.length || res.walk ? `<div class="rk-top">${res.variety ? `<div><span><b>${L('Variété', 'Різноманітність')}</b><small>${L(`${res.exos} exercice${res.exos > 1 ? 's' : ''} différent${res.exos > 1 ? 's' : ''} · ${VAR_PT} pts chacun (max ${VAR_CAP})`, `${res.exos} ${pl(res.exos, 'різна вправа', 'різні вправи', 'різних вправ')} · по ${VAR_PT} очк. (макс. ${VAR_CAP})`)}</small></span><b>${res.variety}</b></div>` : ''}${res.walk ? `<div><span><b>${L('Marche sur tapis', 'Ходьба на доріжці')}</b><small>${L(`${res.walkMin} min · 1 pt toutes les 3 min (max ${WALK_CAP})`, `${res.walkMin} хв · 1 очко за 3 хв (макс. ${WALK_CAP})`)}</small></span><b>${res.walk}</b></div>` : ''}${res.top.map(f => `<div><span><b>${esc(f.name)}</b><small>${fmtNum(f.kg)} ${L('kg', 'кг')} × ${f.reps}${f.sets > 1 ? ' · ' + f.sets + ' ' + L('séries', pl(f.sets, 'підхід', 'підходи', 'підходів')) : ''} · ${L('coef', 'коеф.')} ×${fmtNum(f.coef)}</small></span><b>${Math.round(f.pts)}</b></div>`).join('')}</div>` : `<p class="mute">${L('Note des charges dans tes séances : tes meilleurs exercices apparaîtront ici.', 'Записуй ваги в тренуваннях: тут з’являться твої найкращі вправи.')}</p>`}
+        ${res.top.length || res.walk ? `<div class="rk-top">${res.variety ? `<div><span><b>${L('Variété', 'Різноманітність')}</b><small>${L(`${res.exos} exercice${res.exos > 1 ? 's' : ''} différent${res.exos > 1 ? 's' : ''} · ${VAR_PT} pts chacun`, `${res.exos} ${pl(res.exos, 'різна вправа', 'різні вправи', 'різних вправ')} · по ${VAR_PT} очк.`)}</small></span><b>${res.variety}</b></div>` : ''}${res.walk ? `<div><span><b>${L('Marche sur tapis', 'Ходьба на доріжці')}</b><small>${L(`${res.walkMin} min · 1 pt toutes les 3 min`, `${res.walkMin} хв · 1 очко за 3 хв`)}</small></span><b>${res.walk}</b></div>` : ''}${res.top.map(f => `<div><span><b>${esc(f.name)}</b><small>${fmtNum(f.kg)} ${L('kg', 'кг')} × ${f.reps}${f.sets > 1 ? ' · ' + f.sets + ' ' + L('séries', pl(f.sets, 'підхід', 'підходи', 'підходів')) : ''} · ${L('coef', 'коеф.')} ×${fmtNum(f.coef)}</small></span><b>${Math.round(f.pts)}</b></div>`).join('')}</div>` : `<p class="mute">${L('Note des charges dans tes séances : tes meilleurs exercices apparaîtront ici.', 'Записуй ваги в тренуваннях: тут з’являться твої найкращі вправи.')}</p>`}
       </details>`;
     const c = $('#rksh');
     if (c) c.onchange = async () => {
