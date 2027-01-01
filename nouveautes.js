@@ -22,7 +22,7 @@ const UPDATES = [
     date: '2027-01-01',
     title: 'Le pass du mois est là',
     items: [
-      ['Séances', 'Certaines séances peuvent être marquées « optionnelles » : c’est indiqué sur la feuille de séance.'],
+      ['Séances', 'Les exercices optionnels ne bloquent plus la séance et rapportent 5 WeakCoins de plus si tu les fais.'],
       ['Pass', 'Valide un jour depuis l’accueil pour gagner un palier : 20 paliers et des WeakCoins à récupérer chaque mois.'],
       ['Janvier', 'Bonne année ! La couronne des rois remplace le bonnet de Noël, et un décor de nouvelle année remplace la neige.']
     ]
