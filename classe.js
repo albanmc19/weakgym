@@ -590,7 +590,8 @@ async function classePage() {
     $('#rkme').innerHTML = `${rulesErr ? '<div class="card rk-warn">' + L('Le classement n’est pas encore activé côté serveur : ajoute les règles Firestore de la collection <b>ranks</b> (voir le fichier fourni), puis rouvre cette page.', 'Рейтинг ще не ввімкнено на сервері: додай правила Firestore для колекції <b>ranks</b> (див. наданий файл), а потім відкрий сторінку знову.') + '</div>' : ''}
       <div class="card rk-hero ${t ? 't' + t : 'none'}"><div class="rk-big ${t === 7 ? 'rk-unreal' : ''}">${badgeSvg(t)}</div>
         <div class="rk-info"><span class="kicker">${L('Mon rang', 'Мій ранг')}</span><h2>${T.n}</h2>
-          <p class="rk-pts"><b>${res.rating}</b> ${PTS()}${t && pos ? ` · <span>#${pos} ${L('sur', 'з')} ${all.length}</span>` : ''}</p>
+          <p class="rk-pts"><b>${res.rating}</b> ${PTS()}</p>
+          ${t && pos ? `<p class="rk-world"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><b>#${pos}/${all.length}</b> ${L('mondial', 'у світі')}</p>` : ''}
           <div class="rk-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><i style="width:${pct}%"></i></div>
           ${nx ? `<div class="rk-ends"><span>${T.n}</span><span>${nx.n}</span></div>` : ''}
           <p class="mute rk-sub">${sub}</p>${res.since ? `<p class="mute rk-sub" style="margin-top:4px">${L(`Calculé sur ${res.sessions} séance${res.sessions > 1 ? 's' : ''} depuis le`, `Враховано ${res.sessions} ${pl(res.sessions, 'тренування', 'тренування', 'тренувань')}, починаючи з`)} ${esc(new Date(res.since + 'T12:00').toLocaleDateString(WG.loc, {day: 'numeric', month: 'long', year: 'numeric'}))}${UK() ? '' : '.'}</p>` : ''}</div>
