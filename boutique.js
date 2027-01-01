@@ -206,16 +206,19 @@ async function claim(kind, ref, amount = REWARD[kind], extra = {}) {
   return gained ? amount : 0;
 }
 const tried = new Set();
-async function tryClaim(kind, ref, label) {
+async function tryClaim(kind, ref, label, amount) {
   const k = kind + ':' + ref; if (!user || tried.has(k)) return;
   tried.add(k);
-  try { const n = await claim(kind, ref); if (n) wcToast(`+${n} WeakCoins · ${label}`); }
+  try { const n = await claim(kind, ref, amount); if (n) wcToast(`+${n} WeakCoins · ${label}`); }
   catch (e) { tried.delete(k); console.info('WeakCoin : gain non crédité', e && e.code); }
 }
 /* appelé par index.html quand une séance est enregistrée : récompense si tous les exercices sont cochés */
-window.wcSession = (sid, total, done) => {
-  const n = Object.values(done || {}).filter(v => v === true).length;
-  if (total > 0 && n >= total) tryClaim('seance', sid, 'Séance terminée');
+window.wcSession = async (sid, total, done, req) => {
+  const d = done || {}, n = Object.values(d).filter(v => v === true).length;
+  // avec des exercices optionnels, seuls les obligatoires (req) doivent être cochés
+  const full = req ? n > 0 && Object.keys(req).every(k => d[k] === true) : n >= total;
+  if (total > 0 && full) await tryClaim('seance', sid, 'Séance terminée');
+  if (req) for (let k = 0; k < total; k++) if (!req[k] && d[k] === true) await tryClaim('bonus', `${sid}_${k}`, 'Exercice optionnel', 5);
 };
 /* appelé par index.html quand la pesée du jour est enregistrée */
 window.wcWeight = date => { if (date === today()) tryClaim('poids', date, 'Pesée du jour'); };
@@ -882,6 +885,7 @@ async function boutiquePage() {
 const claimLabel = x => {
   const r = String(x.ref || '');
   if (x.kind === 'seance') return 'Séance terminée';
+  if (x.kind === 'bonus') return 'Exercice optionnel';
   if (x.kind === 'poids') return 'Pesée du jour';
   if (x.kind === 'quete') { const n = NETS.find(n => n.id === r); return 'Quête ' + (n ? n.name : r); }
   if (x.kind === 'defi') { const d = DEFIS.find(d => d.id === r); return d ? d.title : 'Quête'; }
