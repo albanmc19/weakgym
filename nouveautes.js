@@ -19,42 +19,11 @@
 
 const UPDATES = [
   {
-    date: '2026-12-30',
-    title: 'Un logo aux couleurs de janvier',
+    date: '2027-01-01',
+    title: 'Le pass du mois est là',
     items: [
-      ['Événements', 'WeakGym porte la couronne des rois et fête la nouvelle année.']
-    ]
-  },
-  {
-    date: '2026-12-30',
-    title: 'Le Classé en ukrainien',
-    items: [
-      ['Classé', 'La page Classé est maintenant traduite en ukrainien : rangs, graphique, classement et explications.']
-    ]
-  },
-  {
-    date: '2026-12-30',
-    title: 'Un nouvel événement chaque mois',
-    items: [
-      ['Événements', 'À partir du 1er janvier, le Pass Nouveau Départ : valide tes journées, monte jusqu’à 20 paliers et gagne des WeakCoins.'],
-      ['Événements', 'Chaque mois a ensuite son propre pass. En décembre, le calendrier de l’Avent revient à cette place.'],
-      ['Langues', 'WeakGym est maintenant disponible en ukrainien.']
-    ]
-  },
-  {
-    date: '2026-12-26',
-    title: 'Traductions bien plus complètes',
-    items: [
-      ['Langues', 'L’anglais, l’allemand, l’espagnol et le russe couvrent maintenant beaucoup plus de textes : menus, abonnements, propositions de séances, parrainage et cookies.'],
-      ['Langues', 'Le russe est mieux traduit, avec des phrases plus naturelles. Les dates et les prix s’affichent aussi dans ta langue.']
-    ]
-  },
-  {
-    date: '2026-12-24',
-    title: 'Promo de Noël sur les abonnements',
-    items: [
-      ['Abonnement', 'Pour Noël, Plus passe à 2,99 € et Premium à 4,90 € par mois. Essentiel reste à 1 €.'],
-      ['Abonnement', 'Les anciens prix sont barrés sur la page Abonnement, et une petite notification te propose la promo si tu n’as pas encore de formule.']
+      ['Pass', 'Valide un jour depuis l’accueil pour gagner un palier : 20 paliers et des WeakCoins à récupérer chaque mois.'],
+      ['Janvier', 'Bonne année ! La couronne des rois remplace le bonnet de Noël.']
     ]
   },
   {
@@ -232,7 +201,7 @@ const UPDATES = [
 const fmt = d => new Date(d + 'T12:00:00').toLocaleDateString((window.WG && WG.loc) || 'fr-FR', {day: 'numeric', month: 'long', year: 'numeric'});
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 
-const TAGC = {'Événements': '#c58a10', 'Classé': '#e8a317', 'Quêtes': '#2fb67c', 'Boutique': '#8b5cf6', 'Poids': '#3b82f6', 'Notifications': '#ef4444', 'Musique': '#1db954', 'Badge': '#f59e0b', 'Accueil': '#06b6d4', 'Compte': '#64748b', 'Séances': '#ec4899', 'Annonces': '#f97316', 'Nouveautés': '#6366f1', 'Connexion': '#14b8a6', 'Assistant': '#a855f7', 'Assistance': '#0ea5e9'};
+const TAGC = {'Classé': '#e8a317', 'Quêtes': '#2fb67c', 'Boutique': '#8b5cf6', 'Poids': '#3b82f6', 'Notifications': '#ef4444', 'Musique': '#1db954', 'Badge': '#f59e0b', 'Accueil': '#06b6d4', 'Compte': '#64748b', 'Séances': '#ec4899', 'Annonces': '#f97316', 'Nouveautés': '#6366f1', 'Connexion': '#14b8a6', 'Assistant': '#a855f7', 'Assistance': '#0ea5e9'};
 const tcol = t => TAGC[t] || 'var(--acc)';
 const ymdNow = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 const rel = d => {
