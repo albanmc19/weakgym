@@ -81,6 +81,8 @@ function decorate() {
     const el = a.querySelector('b') || (a.textContent.trim() ? a : null);
     if (el) putBadge(el, a.getAttribute('href').split('/')[2]);
   });
+  // ma propre ligne / marche du podium (lien « #/profil », sans identifiant)
+  if (S.uid) document.querySelectorAll('a.rk-row[href="#/profil"] b, a.rk-p[href="#/profil"] b').forEach(el => putBadge(el, S.uid));
   const m = /^#\/profil(?:\/([^/?]+))?/.exec(location.hash), h = m && document.querySelector('.ph h1');
   if (h && (m[1] || S.uid)) putBadge(h, m[1] || S.uid, true);
 }
@@ -141,6 +143,11 @@ if (!document.getElementById('abo-style')) {
 .ab-premium{padding:3px 11px;background:linear-gradient(135deg,#ffe27a,#f5a623 55%,#ffd35c);color:#3a2300;font-weight:800;font-size:12.5px;box-shadow:0 0 0 1px #fff3 inset,0 0 12px #f5a62399}
 .ab-big{display:table;margin:8px 0 0;font-size:15px;padding:5px 14px}.ab-basic.ab-big{font-size:13px}.ab-premium.ab-big{font-size:17px}
 .ab-mine{font-size:13px;color:var(--mute)}
+/* badge à côté d'un nom : le nom peut passer à la ligne, le badge n'est jamais coupé */
+a[href^="#/profil"] b:has(>.ab-bg){white-space:normal;overflow:visible;text-overflow:clip;max-width:100%}
+.rk-p b>.ab-bg{display:table;margin:3px auto 0}
+@media(max-width:640px){a[href^="#/profil"] b>.ab-bg{display:table;margin:3px 0 0;font-size:11px;padding:2px 8px}
+a.rk-p b>.ab-bg{margin:3px auto 0;padding:2px 6px}}
 .ab-was{font:600 18px var(--hf);color:var(--mute);margin-right:4px}
 .ab-promo{align-self:flex-start;margin-top:-6px;font-size:12.5px;font-weight:800;color:var(--ok)}`;
   document.head.appendChild(st);
