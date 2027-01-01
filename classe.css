@@ -150,3 +150,8 @@
 /* graphique */
 .rk-ev .rk-evn{font-size:40px}
 @media(prefers-reduced-motion:reduce){.rk-row{transition:none}.rk-hero .rk-unreal svg{animation:none}}
+
+/* place mondiale */
+.rk-world{display:inline-flex;align-items:center;gap:7px;margin:0 0 12px;padding:6px 14px;border-radius:99px;border:1px solid color-mix(in srgb,var(--rk,var(--acc)) 55%,var(--line));background:color-mix(in srgb,var(--rk,var(--acc)) 16%,var(--card));font-size:14px}
+.rk-world b{font:800 18px var(--hf);font-variant-numeric:tabular-nums}
+.rk-world svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7}
