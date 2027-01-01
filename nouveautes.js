@@ -23,7 +23,7 @@ const UPDATES = [
     title: 'Le pass du mois est là',
     items: [
       ['Pass', 'Valide un jour depuis l’accueil pour gagner un palier : 20 paliers et des WeakCoins à récupérer chaque mois.'],
-      ['Janvier', 'Bonne année ! La couronne des rois remplace le bonnet de Noël.']
+      ['Janvier', 'Bonne année ! La couronne des rois remplace le bonnet de Noël, et un décor de nouvelle année remplace la neige.']
     ]
   },
   {
