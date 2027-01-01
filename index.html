@@ -1693,7 +1693,7 @@ async function viewSession(id, label) {
   }).catch(() => {});
   const render = () => {
     const n = s.exercises.filter((_, i) => mine.done[i]).length, nxt = s.exercises.findIndex((_, i) => !mine.done[i]);
-    app.innerHTML = `<p class="mute">${label || fmt(s.date)}</p><h1>${esc(s.title)}</h1>${sTag(s)}
+    app.innerHTML = `<p class="mute">${label || fmt(s.date)}</p><h1>${esc(s.title)}</h1>${s.optional === true ? '<p class="card" role="note" style="margin:10px 0">💡 <b>Séance optionnelle</b> : elle n’est pas obligatoire, fais-la si tu en as envie.</p>' : ''}${sTag(s)}
     <p class="mute">${label ? fmt(s.date) + ' · ' : ''}${n}/${s.exercises.length} exercices faits · ${Object.values(mine.sd).reduce((t, a) => t + a.filter(Boolean).length, 0)}/${Object.values(mine.sd).reduce((t, a) => t + a.length, 0)} séries validées</p>
     <div class="bar"><i style="width:${s.exercises.length ? n / s.exercises.length * 100 : 0}%"></i></div>
     ${n && n === s.exercises.length ? '<div class="card fin">Séance terminée. Bien joué.</div>' : ''}
@@ -1798,7 +1798,7 @@ function copyModal(src) {
     const v = q('#cd').value, list = dates.length ? dates : (v ? [v] : []);
     if (!list.length) return;
     const b = db.batch(), ids = [], cv = q('#ccat').value, cat = cv === 'keep' ? src.cat : cv;
-    list.forEach(d => { const r = db.collection('sessions').doc(); ids.push(r.id); b.set(r, {title: src.title, date: d, ...(SCATS[cat] ? {cat} : {}), ...(src.author ? {author: src.author} : {}), exercises: clone(src.exercises)}); });
+    list.forEach(d => { const r = db.collection('sessions').doc(); ids.push(r.id); b.set(r, {title: src.title, date: d, ...(SCATS[cat] ? {cat} : {}), ...(src.optional === true ? {optional: true} : {}), ...(src.author ? {author: src.author} : {}), exercises: clone(src.exercises)}); });
     try { await b.commit(); } catch (e) { return alert(e.message); }
     close();
     if (ids.length === 1) location.hash = '#/admin/' + ids[0];
@@ -1856,7 +1856,7 @@ async function calendarPage() {
     $('#ctoday').onclick = async () => { const n = new Date(); cal.y = n.getFullYear(); cal.m = n.getMonth(); cal.sel = today(); await loadLogs(); draw(); };
     if ($('#cph')) $('#cph').onclick = async () => {
       const s = sessions.find(x => x.id === $('#cps').value);
-      try { await db.collection('sessions').add({title: s.title, date: cal.sel, ...(SCATS[s.cat] ? {cat: s.cat} : {}), ...(s.author ? {author: s.author} : {}), exercises: clone(s.exercises)}); calendarPage(); } catch (e) { alert(e.message); }
+      try { await db.collection('sessions').add({title: s.title, date: cal.sel, ...(SCATS[s.cat] ? {cat: s.cat} : {}), ...(s.optional === true ? {optional: true} : {}), ...(s.author ? {author: s.author} : {}), exercises: clone(s.exercises)}); calendarPage(); } catch (e) { alert(e.message); }
     };
     let x0 = null; const g = $('#cg');
     g.ontouchstart = e => { x0 = e.touches[0].clientX; };
@@ -2112,6 +2112,7 @@ async function editSession(id, preset) {
     <label for="t">Titre</label><input id="t" maxlength="100" value="${esc(s.title)}" placeholder="Pecs / triceps">
     <label for="d">Date</label><input id="d" type="date" value="${esc(s.date)}">
     <label for="cat">Catégorie</label><select id="cat">${sOpts(s.cat, 'Aucune catégorie')}</select>
+    <label class="keep"><input type="checkbox" id="opt" ${s.optional ? 'checked' : ''}><span>Séance optionnelle (pas obligatoire)</span></label>
     ${id ? '' : `<div class="card"><b>Gagner du temps</b>
       <label for="tpl">Partir d’une séance existante</label><div class="row nowrap"><select id="tpl"><option value="">Choisir…</option>${existing.map(x => `<option value="${esc(x.id)}">${esc(x.title)} — ${esc(fmt(x.date))}</option>`).join('')}</select><button class="alt" id="tplgo" style="flex:none">Charger</button></div>
       <label for="rep">Répéter chaque semaine</label><select id="rep">${[1, 2, 3, 4, 6, 8, 12].map(n => `<option value="${n}" ${n === s.rep ? 'selected' : ''}>${n === 1 ? 'Une seule fois' : n + ' semaines (même jour)'}</option>`).join('')}</select>
@@ -2125,7 +2126,7 @@ async function editSession(id, preset) {
       <div style="margin-top:8px"><input type="url" inputmode="url" autocapitalize="off" maxlength="${LIM.video}" data-i="${i}" data-k="video" value="${esc(e.video)}" placeholder="Lien vidéo YouTube ou Vimeo (optionnel)" aria-label="Lien vidéo"></div>
       <p class="row" style="margin:10px 0 0;flex:none"><button class="link" data-up="${i}" ${i ? '' : 'disabled'}>Monter</button><button class="link" data-down="${i}" ${i < s.exercises.length - 1 ? '' : 'disabled'}>Descendre</button><button class="link" data-cp="${i}">Dupliquer</button><button class="link" data-rm="${i}">Retirer</button></p></div>`).join('')}
     <p class="row stick"><button class="alt" id="add">+ Ajouter un exercice</button><button id="sv">Enregistrer la séance</button></p>`;
-    const read = () => { s.title = $('#t').value; s.date = $('#d').value; s.cat = $('#cat').value; if ($('#rep')) s.rep = +$('#rep').value; if ($('#bulk')) s.bulk = $('#bulk').value; app.querySelectorAll('[data-k]').forEach(i => s.exercises[i.dataset.i][i.dataset.k] = i.value); };
+    const read = () => { s.title = $('#t').value; s.date = $('#d').value; s.cat = $('#cat').value; s.optional = $('#opt').checked; if ($('#rep')) s.rep = +$('#rep').value; if ($('#bulk')) s.bulk = $('#bulk').value; app.querySelectorAll('[data-k]').forEach(i => s.exercises[i.dataset.i][i.dataset.k] = i.value); };
     const on = (sel, f) => app.querySelectorAll(sel).forEach(b => b.onclick = () => { read(); f(+Object.values(b.dataset)[0]); draw(); });
     const empty = () => s.exercises.length === 1 && !s.exercises[0].name.trim();
     app.querySelectorAll('[data-min]').forEach(c => c.onchange = () => { s.exercises[+c.dataset.min].min = c.checked; });
@@ -2144,7 +2145,7 @@ async function editSession(id, preset) {
       $('#sv').disabled = true;
       const dates = id ? [s.date] : Array.from({length: s.rep || 1}, (_, k) => addDays(s.date, 7 * k));
       const b = db.batch(); let first;
-      dates.forEach((d, k) => { const r = id ? db.collection('sessions').doc(id) : db.collection('sessions').doc(); if (!k) first = r.id; b.set(r, {title: s.title.trim().slice(0, 100), date: d, ...(SCATS[s.cat] ? {cat: s.cat} : {}), ...(s.author ? {author: s.author} : {}), exercises: clone(ex)}); });
+      dates.forEach((d, k) => { const r = id ? db.collection('sessions').doc(id) : db.collection('sessions').doc(); if (!k) first = r.id; b.set(r, {title: s.title.trim().slice(0, 100), date: d, ...(SCATS[s.cat] ? {cat: s.cat} : {}), ...(s.optional === true ? {optional: true} : {}), ...(s.author ? {author: s.author} : {}), exercises: clone(ex)}); });
       try { await b.commit(); } catch (e) { $('#sv').disabled = false; return alert(e.message); }
       location.hash = dates.length > 1 ? '#/calendrier' : '#/seance/' + first;
     };
