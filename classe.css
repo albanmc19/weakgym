@@ -98,3 +98,55 @@
 
 /* icône dans le titre (comme Social) */
 .soc-top h1 .ic{width:.85em;height:.85em;color:var(--acc);flex:none}
+
+/* ========== refonte de l’interface (le calcul du rang ne change pas) ========== */
+/* mon rang : écusson mis en scène au centre, aux couleurs du rang */
+.rk-hero{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;gap:10px;padding:26px 18px 16px;border:1px solid color-mix(in srgb,var(--rk,var(--line)) 55%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--rk,var(--soft)) 26%,var(--card)),var(--card) 62%)}
+.rk-hero:before{opacity:.22;background:repeating-conic-gradient(from 0deg at 50% 82px,var(--rk,transparent) 0 7deg,transparent 7deg 20deg);-webkit-mask:radial-gradient(circle at 50% 82px,#000 30px,transparent 190px);mask:radial-gradient(circle at 50% 82px,#000 30px,transparent 190px)}
+.rk-hero>*{position:relative}
+.rk-big{width:128px;height:128px}
+.rk-hero .rk-big svg{filter:drop-shadow(0 8px 14px color-mix(in srgb,var(--rk,#000) 50%,transparent))}
+.rk-hero .rk-unreal svg{animation:rkglow 2.6s ease-in-out infinite}
+.rk-info{width:100%;max-width:460px}
+.rk-info .kicker{display:none}
+.rk-info h2{font-size:clamp(30px,9vw,42px)}
+.rk-pts b{font-size:30px}
+.rk-bar{height:12px}
+.rk-hero .rk-bar i{background:linear-gradient(90deg,color-mix(in srgb,var(--rk,var(--acc)) 60%,#fff),var(--rk,var(--acc)))}
+.rk-hero.t7 .rk-bar i{background:linear-gradient(90deg,#ff2d95,#ffb300,#25d9ff)}
+.rk-ends{display:flex;justify-content:space-between;margin-top:5px;font-size:12px;font-weight:700;color:var(--mute)}
+.rk-show{width:100%;justify-content:center}
+
+/* échelle : chemin des rangs */
+.rk-lad{gap:4px;margin:12px 0}
+.rk-lad>div{background:transparent;border:1px solid var(--line);opacity:1;padding:10px 2px 8px}
+.rk-lad:not(.rk-lad-t)>div:not(.got):not(.cur) .rk-bg{filter:grayscale(1);opacity:.4}
+.rk-lad>div.got{background:var(--soft)}
+.rk-lad>div.cur{outline:0;border:2px solid var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--card))}
+.rk-lad>div.cur .rk-bg{width:38px;height:38px;margin-top:-4px}
+
+/* onglets et recherche */
+#rkt{margin-top:18px}
+#rkq{width:100%;box-sizing:border-box;min-height:46px;border-radius:99px;padding:0 18px;margin:8px 0}
+
+/* podium : trois socles numérotés */
+.rk-pod{gap:6px;margin:14px 0 18px}
+.rk-col{border-radius:12px 12px 4px 4px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,color-mix(in srgb,var(--rk) 70%,var(--card)),color-mix(in srgb,var(--rk) 12%,var(--card)))}
+.rk-p.p1 .rk-col{height:76px}.rk-p.p2 .rk-col{height:52px}.rk-p.p3 .rk-col{height:36px}
+.rk-p:focus-visible,.rk-row:focus-visible,.rk-pc:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+
+/* lignes du classement */
+.rk-row{border-left-width:1px;border-left-color:var(--line);background:linear-gradient(90deg,color-mix(in srgb,var(--rk,var(--card)) 16%,var(--card)),var(--card) 55%);transition:transform .12s}
+.rk-row:active{transform:scale(.985)}
+.rk-row.me{border:2px solid var(--acc)}
+.rk-row .mem{min-width:0;flex:1}
+.rk-row .mem b{overflow-wrap:anywhere}
+
+/* détail du score */
+.rk-det .stat b{font-variant-numeric:tabular-nums}
+.rk-top>div>b{font-variant-numeric:tabular-nums;padding:3px 10px;border-radius:99px;background:var(--soft)}
+.rk-det summary,.rk-how summary{padding:4px 0;min-height:32px}
+
+/* graphique */
+.rk-ev .rk-evn{font-size:40px}
+@media(prefers-reduced-motion:reduce){.rk-row{transition:none}.rk-hero .rk-unreal svg{animation:none}}
